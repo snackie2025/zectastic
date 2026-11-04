@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
 <!-- Security rule: this page may only load code, images and data from the addresses listed here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.coingecko.com; connect-src 'self' https://api.coingecko.com https://data-api.binance.vision https://api.binance.com wss://stream.binance.com:9443 wss://data-stream.binance.vision https://api.dexscreener.com; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.coingecko.com; connect-src https://api.kraken.com 'self' https://api.coingecko.com https://data-api.binance.vision https://api.binance.com wss://stream.binance.com:9443 wss://data-stream.binance.vision https://api.dexscreener.com; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Captastic · Portfolio</title>
 <meta name="description" content="A simple live crypto portfolio. Your holdings stay in your own browser and are never sent anywhere.">
@@ -359,7 +359,7 @@
         <div class="p-sub"><span id="pChg"></span><span class="muted t-rg" id="pRg"></span></div>
       </div>
       <form class="p-add" id="pForm" autocomplete="off">
-        <input id="pCoin" list="pList" placeholder="Name (top 500) or contract address" aria-label="Project">
+        <input id="pCoin" list="pList" placeholder="Coin name, contract address, or $TICKER for a stock" aria-label="Project">
         <datalist id="pList"></datalist>
         <input id="pAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount">
         <button type="submit">Add</button>
@@ -733,7 +733,7 @@
     coins.forEach(function(c){ topIds[c.id] = 1; });
     every = more.length ? coins.concat(more.filter(function(c){ return !topIds[c.id]; })) : coins;
     if(MODE === 'port'){
-      var extra = customCoins();
+      var extra = customCoins().concat(stockCoins());
       if(extra.length) every = every.concat(extra);
     }
   }
@@ -759,6 +759,54 @@
   function saveCustom(){ set('cap_custom', JSON.stringify(custom)); }
   var custom = readCustom();     // id ("x:" + address) -> token
   var customAt = 0;              // when their prices were last fetched
+
+  // Stocks (portfolio only), added as $TICKER. Priced from Kraken's tokenized stocks (xStocks),
+  // with one request for every Kraken price at once. That request is the same for every visitor,
+  // so Kraken cannot tell which stocks anyone holds, or how much.
+  var STOCK_KEY = 'cap_stocks';
+  function cleanStocks(d){
+    var out = {};
+    if(d && typeof d === 'object') for(var k in d){
+      var t = String(k).toUpperCase(), x = d[k];
+      if(!/^[A-Z0-9.]{1,10}$/.test(t) || !x || typeof x !== 'object') continue;
+      out[t] = {price: +x.price > 0 ? +x.price : null, h24: typeof x.h24 === 'number' && isFinite(x.h24) ? x.h24 : null};
+    }
+    return out;
+  }
+  function readStocks(){ try{ return cleanStocks(JSON.parse(get(STOCK_KEY, '{}'))); }catch(e){ return {}; } }
+  function saveStocks(){ set(STOCK_KEY, JSON.stringify(stocks)); }
+  var stocks = readStocks();
+  function stockCoins(){
+    return Object.keys(stocks).map(function(t){
+      var x = stocks[t];
+      return {id: 's:' + t, custom: true, stock: true, symbol: 'stock', name: t, image: '', current_price: x.price, market_cap: null,
+        market_cap_rank: null, circulating_supply: null, price_change_percentage_24h_in_currency: x.h24};
+    });
+  }
+  function krakenStocks(){
+    return fetch('https://api.kraken.com/0/public/Ticker?asset_class=tokenized_asset')
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){
+        var m = {}, res = (j && j.result) || {};
+        for(var k in res){
+          var a = k.match(/^([A-Z0-9.]+)x\/?Z?USD$/);
+          if(!a) continue;
+          var c = +(res[k].c && res[k].c[0]), o = +res[k].o;
+          if(c > 0) m[a[1]] = {c: c, o: o > 0 ? o : null};
+        }
+        return m;
+      });
+  }
+  function refreshStocks(){
+    var held = Object.keys(stocks).filter(function(t){ return heldAny('s:' + t); });
+    if(!held.length) return Promise.resolve();
+    return krakenStocks().then(function(m){
+      held.forEach(function(t){ var x = m[t]; if(x){ stocks[t].price = x.c; stocks[t].h24 = x.o ? (x.c / x.o - 1) * 100 : null; } });
+      saveStocks(); customAt = Date.now();
+      joinLists();
+      if(coins.length) build();
+    }).catch(function(){});
+  }
   function customCoins(){
     return Object.keys(custom).map(function(id){
       var x = custom[id];
@@ -816,7 +864,7 @@
   }
   function needMore(){
     return ports.list.some(function(p){
-      for(var id in p.hold) if(!topIds[id] && id.indexOf('x:') !== 0) return true;
+      for(var id in p.hold) if(!topIds[id] && id.indexOf('x:') !== 0 && id.indexOf('s:') !== 0) return true;
       return false;
     });
   }
@@ -1438,6 +1486,29 @@
       e.preventDefault();
       pMsg.textContent = '';
       var typed = pCoin.value.trim();
+      var sm = typed.match(/^\$([A-Za-z0-9.]{1,10})$/);
+      if(sm){
+        // a stock, typed as $TICKER: priced from Kraken's tokenized stocks
+        var tick = sm[1].toUpperCase(), sAmt = parseAmt(pAmt.value), sid = 's:' + tick;
+        if(sAmt == null) return bad(pAmt);
+        pMsg.textContent = 'Looking up ' + tick + ' on Kraken...';
+        krakenStocks().then(function(m){
+          var x = m[tick];
+          if(!x){ pMsg.textContent = 'Kraken has no tokenized version of ' + tick + '. If you hold it as a token, add it by its contract address instead.'; return bad(pCoin); }
+          stocks[tick] = {price: x.c, h24: x.o ? (x.c / x.o - 1) * 100 : null};
+          saveStocks(); customAt = Date.now();
+          if(!(hold[sid] > 0)) freshId = sid;
+          hold[sid] = (hold[sid] || 0) + sAmt;
+          saveHold();
+          pMsg.textContent = ''; pCoin.value = ''; pAmt.value = '';
+          glide = true;
+          joinLists(); build();
+          var sbox = rowsEl.querySelector('.amt[data-a="' + sid + '"]');
+          if(sbox) sbox.value = fmtAmt(hold[sid]);
+          dirty();
+        }).catch(function(){ pMsg.textContent = 'Could not reach Kraken. Try again in a moment.'; bad(pCoin); });
+        return;
+      }
       if(isAddress(typed)){
         // a contract address: look the token up by address
         var amt = parseAmt(pAmt.value), tid = 'x:' + typed;
@@ -1503,7 +1574,7 @@
     // backup to a file on the visitor's own device, and back
     document.getElementById('pExp').addEventListener('click', function(){
       var blob = new Blob([JSON.stringify({app: 'captastic', version: 2, active: ports.a,
-        portfolios: ports.list.map(function(p){ return {name: p.name, holdings: p.hold}; }), tokens: custom}, null, 2)], {type: 'application/json'});
+        portfolios: ports.list.map(function(p){ return {name: p.name, holdings: p.hold}; }), tokens: custom, stocks: stocks}, null, 2)], {type: 'application/json'});
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'captastic-portfolio.json';
@@ -1517,10 +1588,11 @@
       if(!f) return;
       var rd = new FileReader();
       rd.onload = function(){
-        var list = [], one = null, n = 0, nextTok = {}, at = 0;
+        var list = [], one = null, n = 0, nextTok = {}, at = 0, d2s = null;
         try{
           var d = JSON.parse(rd.result);
           nextTok = (d && d.tokens && typeof d.tokens === 'object') ? d.tokens : {};
+          d2s = (d && d.stocks && typeof d.stocks === 'object') ? d.stocks : null;
           if(d && Array.isArray(d.portfolios)){
             // a backup of all portfolios
             d.portfolios.slice(0, MAXP).forEach(function(p, i){
@@ -1547,6 +1619,7 @@
             for(var k2 in nextTok) tok[k2] = nextTok[k2];
           }
           hold = ports.list[ports.a].hold; saveHold();
+          if(d2s){ var ns = cleanStocks(d2s); for(var st in ns) stocks[st] = ns[st]; saveStocks(); }
           set('cap_custom', JSON.stringify(tok)); custom = readCustom(); joinLists();
           pMsg.textContent = 'Restored ' + n + (n === 1 ? ' holding' : ' holdings') +
             (list.length ? ' in ' + list.length + (list.length === 1 ? ' portfolio.' : ' portfolios.') : ' into \u201C' + ports.list[ports.a].name + '\u201D.');
@@ -1570,7 +1643,7 @@
   });
   cycle(snap);
   connect();
-  if(MODE === 'port'){ snap.then(refreshCustom); setInterval(refreshCustom, MIN); }
+  if(MODE === 'port'){ snap.then(refreshCustom); setInterval(refreshCustom, MIN); snap.then(refreshStocks); setInterval(refreshStocks, 2 * MIN); }
   // keep rows honest if the live feed goes quiet
   setInterval(dirty, 15000);
 })();
