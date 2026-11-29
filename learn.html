@@ -486,10 +486,10 @@
       <div class="tl-item closed-pool" data-n="01">
         <details>
           <summary>
-            <h3>Sprout <span class="tl-year">2016</span> <span class="tl-status closed">Closed</span></h3>
+            <h3>Sprout <span class="tl-year">2016</span> <span class="tl-status closed">Retired</span></h3>
             <span class="pool-plus">+</span>
           </summary>
-          <p>The first shielded pool. Needed a one-time trusted setup ceremony to generate its cryptographic parameters, and closed to new deposits once Sapling launched.</p>
+          <p>The first shielded pool. Needed a one-time trusted setup ceremony to generate its cryptographic parameters, and closed to new deposits once Sapling launched. Since the NU7 upgrade in November 2026 it is shut for good: roughly 12,000 ZEC that was never moved out can no longer be spent.</p>
         </details>
       </div>
       <div class="tl-item closed-pool" data-n="02">
@@ -498,7 +498,7 @@
             <h3>Sapling <span class="tl-year">2018</span> <span class="tl-status closed">Closed</span></h3>
             <span class="pool-plus">+</span>
           </summary>
-          <p>Made proof generation fast enough for mobile wallets for the first time. Superseded by Orchard in 2022, though existing Sapling balances still live on-chain.</p>
+          <p>Made proof generation fast enough for mobile wallets for the first time. Superseded by Orchard in 2022. Existing Sapling balances still live on-chain, but developers now urge holders to move them to Ironwood before the pool is wound down, just like Sprout was.</p>
         </details>
       </div>
       <div class="tl-item closed-pool" data-n="03">
@@ -543,7 +543,7 @@
         <div class="num">03</div>
         <div>
           <h3>Migrate old shielded funds</h3>
-          <p>ZEC left in the retired Orchard pool doesn't move to Ironwood by itself. It has to be actively sent across by the holder, wallet, or exchange holding it.</p>
+          <p>ZEC left in the retired Orchard or Sapling pools doesn't move to Ironwood by itself. It has to be actively sent across by the holder, wallet, or exchange holding it. Don't wait: Sprout funds that were never moved became unspendable with NU7.</p>
         </div>
       </div>
       <div class="ux-step">
@@ -564,7 +564,7 @@
       </div>
       <div class="link-card">
         <h4>Vizor</h4>
-        <p>An open-source desktop wallet with multi-account support and hardware wallet integration for shielded ZEC.</p>
+        <p>An open-source desktop wallet from the team behind Keplr, with multi-account support and hardware wallet integration for shielded ZEC.</p>
         <a href="https://vizor.cash" target="_blank" rel="noopener">vizor.cash →</a>
       </div>
       <div class="link-card">
@@ -584,8 +584,18 @@
       </div>
       <div class="link-card">
         <h4>Zingo</h4>
-        <p>An open-source wallet built specifically around Zcash, with support for Orchard and unified addresses.</p>
+        <p>An open-source wallet built specifically around Zcash, with unified addresses and the option to route traffic through the Nym mixnet so your IP stays hidden too.</p>
         <a href="https://www.zingolabs.org" target="_blank" rel="noopener">zingolabs.org →</a>
+      </div>
+      <div class="link-card">
+        <h4>Zkool</h4>
+        <p>The successor to Ywallet from the same developer. Open source, multi-account, fast sync, with optional Nym mixnet routing. For power users.</p>
+        <a href="https://github.com/hhanh00/zkool2" target="_blank" rel="noopener">github.com/hhanh00/zkool2 →</a>
+      </div>
+      <div class="link-card">
+        <h4>Zecky Lock it</h4>
+        <p>A free, open-source desktop wallet for Mac and Windows with an optional built-in pruned node, so you can verify the chain yourself. Supports Keystone signing. Currently in beta.</p>
+        <a href="https://zecky.app" target="_blank" rel="noopener">zecky.app →</a>
       </div>
     </div>
 
@@ -598,7 +608,7 @@
       </div>
       <div class="link-card">
         <h4>Gemini</h4>
-        <p>A New York-regulated exchange that's supported Zcash since early on, with a straightforward compliance-first setup.</p>
+        <p>A New York-regulated exchange that's supported Zcash since early on, and now one of the few that lets you deposit and withdraw shielded ZEC directly.</p>
         <a href="https://www.gemini.com/prices/zcash" target="_blank" rel="noopener">gemini.com →</a>
       </div>
       <div class="link-card">
@@ -621,9 +631,9 @@
       <div class="ledger-top">
         <div class="ledger-num"><div class="k">Halvings So Far</div><div class="v">2</div></div>
         <div class="ledger-num"><div class="k">Next Halving (Est.)</div><div class="v">Late 2028</div></div>
-        <div class="ledger-num"><div class="k">Reward After</div><div class="v">0.78125 ZEC</div></div>
+        <div class="ledger-num"><div class="k">Block Time</div><div class="v">25 s</div></div>
       </div>
-      <p>Every mined block adds new ZEC to the supply, and roughly every four years, about 1,680,000 blocks, that block reward gets cut in half. It happened in November 2020 and again in November 2024, taking the reward from 3.125 ZEC down to today's 1.5625 ZEC per block. The next cut triggers once the network hits block 4,406,400, which trackers currently put somewhere around late 2028, dropping the reward to 0.78125 ZEC. A halving doesn't change how Zcash works day to day. It just slows down how fast new coins enter circulation.</p>
+      <p>Every mined block adds new ZEC to the supply, and roughly every four years that issuance gets cut in half. It happened in November 2020 and again in November 2024, taking the reward from 3.125 to 1.5625 ZEC per 75-second block. Since the NU7 upgrade in November 2026 blocks arrive every 25 seconds instead, so each block now pays a third of that, about 0.52 ZEC, and a halving takes three times as many blocks (5,040,000). The amount of new ZEC per day stays the same, and so does the four-year rhythm: the next halving is still expected around late 2028. A halving doesn't change how Zcash works day to day. It just slows down how fast new coins enter circulation.</p>
       <p>There's no fixed date for the last ZEC to get mined. Zcash mirrors Bitcoin's math here: rewards keep halving on the same four-year rhythm, getting smaller each time, so issuance approaches 21,000,000 without ever technically reaching it on a fixed schedule. In practice, almost all of it will be issued within a few more decades, while the last, tiny fraction trails off far into the future.</p>
     </div>
   </div>
