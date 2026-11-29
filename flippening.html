@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
 <!-- Security rule: this page may only load code, images and data from the addresses listed here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.coingecko.com; connect-src https://api.coingecko.com https://*.api.radio-browser.info; media-src https: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.coingecko.com; connect-src https://api.coingecko.com wss://ws.kraken.com https://*.api.radio-browser.info; media-src https: data:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Zcash Flippening Party · Zectastic</title>
-<meta name="description" content="Live Zcash flippening tracker: how far ZEC is from flipping every coin ranked above it, with party mode, confetti, and DANCE.FM playing.">
+<meta name="description" content="Live Zcash flippening tracker: how far ZEC is from flipping every coin ranked above it, with live Kraken trades, party mode, confetti and Zectastic Radio.">
 <style>
   /* Fonts are served from this site, so opening a page tells no font service that you visited. */
   @font-face{font-family:'Archivo'; src:url('/fonts/archivo.woff2') format('woff2'); font-weight:100 900; font-stretch:62% 125%; font-display:swap;}
@@ -17,146 +17,215 @@
   @font-face{font-family:'Hanken Grotesk'; src:url('/fonts/hanken-grotesk-700.woff2') format('woff2'); font-weight:700 900; font-display:swap;}
   @font-face{font-family:'DM Mono'; src:url('/fonts/dm-mono-400.woff2') format('woff2'); font-weight:400; font-display:swap;}
   @font-face{font-family:'DM Mono'; src:url('/fonts/dm-mono-500.woff2') format('woff2'); font-weight:500 900; font-display:swap;}
-
   :root{
-    --bg:#050608;
-    --bg-raised:#0D0E11;
-    --line:#1E2024;
-    --text:#F2F2EF;
-    --muted:#9C9EA3;
-    --gold:#FF5A1F;
-    --teal:#3DDC97;
-    --exposed:#FF4D6D;
-    --mono: 'DM Mono', monospace;
-    --sans: 'Hanken Grotesk', sans-serif;
+    --bg:#050608; --bg-raised:#0D0E11; --line:#1E2024; --text:#F2F2EF; --muted:#9C9EA3;
+    --gold:#FF5A1F; --teal:#3DDC97; --exposed:#FF4D6D;
+    --mono:'DM Mono', monospace; --sans:'Hanken Grotesk', sans-serif; --display:'Archivo','Arial Black',sans-serif;
+    --beat:.469s;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
   html, body{height:100%;}
-  body{
-    background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.4;
-    position:relative; overflow:hidden;
-    height:100vh; height:100dvh;
-    display:flex; flex-direction:column;
-  }
+  body{background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.4; position:relative;
+    overflow:hidden; height:100vh; height:100dvh; display:flex; flex-direction:column;}
   a{color:inherit;}
-  .mono{font-family:var(--mono);}
   ::selection{background:var(--gold); color:#050608;}
 
-  #confettiCanvas{position:fixed; inset:0; pointer-events:none; z-index:5;}
+  /* ---------- Background: moving grid floor, embers, glow ---------- */
+  #bgCanvas{position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none;}
+  .vignette{position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:radial-gradient(ellipse 70% 60% at 50% 40%, transparent 40%, rgba(5,6,8,.85) 100%);}
+  .lasers{position:fixed; inset:-30%; z-index:0; pointer-events:none; opacity:0; transition:opacity .5s;
+    background:conic-gradient(from 0deg at 50% 100%, transparent 0 8deg, rgba(255,90,31,.22) 9deg, transparent 10deg 30deg, rgba(61,220,151,.18) 31deg, transparent 32deg 52deg, rgba(255,77,109,.2) 53deg, transparent 54deg 75deg, rgba(255,90,31,.2) 76deg, transparent 77deg 100deg, rgba(61,220,151,.16) 101deg, transparent 102deg 360deg);
+    mix-blend-mode:screen;}
+  body.party-on .lasers{opacity:1; animation:laserSweep 6s linear infinite;}
+  @keyframes laserSweep{from{transform:rotate(-40deg);} 50%{transform:rotate(40deg);} to{transform:rotate(-40deg);}}
+  #confettiCanvas{position:fixed; inset:0; pointer-events:none; z-index:40;}
 
-  /* PARTY GLOW BACKDROP */
-  .party-glow{
-    position:fixed; inset:0; z-index:0; opacity:0; pointer-events:none;
-    background: radial-gradient(circle at 50% 20%, rgba(255,90,31,0.16), transparent 55%),
-                radial-gradient(circle at 15% 80%, rgba(61,220,151,0.14), transparent 50%),
-                radial-gradient(circle at 85% 75%, rgba(255,77,109,0.12), transparent 50%);
-    transition:opacity .6s ease;
-  }
-  body.party-on .party-glow{opacity:1; animation:partyPulse 0.94s ease-in-out infinite alternate;}
-  @keyframes partyPulse{ from{filter:brightness(1);} to{filter:brightness(1.35);} }
-  @media (prefers-reduced-motion: reduce){ body.party-on .party-glow{animation:none;} }
+  /* ---------- Stage ---------- */
+  main.stage{flex:1; min-height:0; position:relative; z-index:2; width:100%; max-width:1320px; margin:0 auto;
+    display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:32px; padding:22px 28px 12px;}
 
-  .wrap{max-width:1080px; margin:0 auto; padding:0 24px;}
-  header{flex:0 0 auto;}
+  /* Left: price + next flip */
+  .hero{display:flex; flex-direction:column; justify-content:center; min-height:0; gap:18px;}
+  .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); display:flex; align-items:center; gap:10px;}
+  .live-dot{width:8px; height:8px; border-radius:50%; background:var(--teal); box-shadow:0 0 0 0 rgba(61,220,151,.6); animation:livePing 1.6s infinite;}
+  @keyframes livePing{0%{box-shadow:0 0 0 0 rgba(61,220,151,.6);} 80%,100%{box-shadow:0 0 0 10px rgba(61,220,151,0);}}
+  .price-wrap{position:relative; display:inline-block;}
+  .hero-price{font-family:var(--display); font-weight:900; font-stretch:112%; letter-spacing:-.035em; line-height:.92;
+    font-size:clamp(58px,7.6vw,132px); white-space:nowrap;
+    background:linear-gradient(180deg,#FFFFFF 0%,#FFD2BC 30%,#FF7A3D 62%,#FF5A1F 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 28px rgba(255,90,31,.38)); transition:filter .25s;}
+  .hero-price.up{filter:drop-shadow(0 0 34px rgba(61,220,151,.75));}
+  .hero-price.down{filter:drop-shadow(0 0 34px rgba(255,77,109,.75));}
+  body.party-on .hero-price{animation:beatBounce var(--beat) cubic-bezier(.2,.8,.3,1) infinite;}
+  @keyframes beatBounce{0%{transform:scale(1.045);} 40%{transform:scale(1);} 100%{transform:scale(1);}}
+  .chg{display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:6px 12px; border-radius:999px; font-family:var(--mono); font-size:13px; font-weight:500; background:rgba(13,14,17,.8); border:1px solid var(--line);}
+  .chg.up{color:var(--teal); border-color:rgba(61,220,151,.35);} .chg.down{color:var(--exposed); border-color:rgba(255,77,109,.35);}
 
-  /* ---------------- SINGLE CENTERED COLUMN ---------------- */
-  main.stage{
-    flex:1; min-height:0; position:relative; z-index:1;
-    display:flex; flex-direction:column; align-items:center;
-    max-width:760px; margin:0 auto; width:100%;
-    padding:18px 20px 14px;
-  }
+  .stats{display:flex; gap:10px; flex-wrap:wrap;}
+  .stat{flex:1 1 0; min-width:110px; padding:12px 16px; border-radius:16px; background:rgba(13,14,17,.78); border:1px solid var(--line); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);}
+  .stat .k{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted);}
+  .stat .v{font-family:var(--display); font-weight:900; font-stretch:110%; font-size:28px; line-height:1.1; margin-top:4px;}
+  .stat.rank .v{color:var(--teal);} .stat.togo .v{color:var(--exposed);}
 
-  /* PRICE BLOCK */
-  .price-block{flex:0 0 auto; width:100%; text-align:center;}
-  .price-eyebrow{font-family:var(--mono); font-weight:800; font-size:11px; letter-spacing:0.16em; color:var(--muted); text-transform:uppercase;}
-  .hero-price-row{display:flex; align-items:center; justify-content:center; gap:12px; margin-top:6px;}
-  .hero-price-diamond{
-    font-size:clamp(18px,3vw,28px); color:var(--teal); flex-shrink:0;
-    animation:diamondPulse 1.4s ease-in-out infinite;
-  }
-  .hero-price-diamond.right{animation-delay:.7s;}
-  @keyframes diamondPulse{0%,100%{opacity:.35; transform:scale(0.9);} 50%{opacity:1; transform:scale(1.1);}}
-  .hero-price-big{
-    font-family:var(--mono); font-weight:800; letter-spacing:-0.02em;
-    font-size:clamp(46px,9vw,92px); line-height:1;
-    color: var(--gold);
-    animation:priceBlink 1s steps(1,end) infinite;
-  }
-  @keyframes priceBlink{0%,88%{opacity:1;}92%{opacity:.5;}96%{opacity:1;}100%{opacity:1;}}
-  @media (prefers-reduced-motion: reduce){ .hero-price-big{animation:none;} .hero-price-diamond{animation:none;} }
+  /* Next flip spotlight */
+  .next{position:relative; padding:18px 20px 20px; border-radius:22px; overflow:hidden;
+    background:linear-gradient(135deg, rgba(255,90,31,.16), rgba(13,14,17,.92) 45%, rgba(61,220,151,.08));
+    border:1px solid rgba(255,90,31,.45); box-shadow:0 0 0 1px rgba(255,90,31,.08), 0 20px 60px rgba(255,90,31,.12);}
+  .next::before{content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1px; pointer-events:none;
+    background:conic-gradient(from var(--ang,0deg), transparent 0 70%, #FF5A1F 80%, #3DDC97 88%, transparent 96%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; animation:spinBorder 4s linear infinite;}
+  @property --ang{syntax:'<angle>'; inherits:false; initial-value:0deg;}
+  @keyframes spinBorder{to{--ang:360deg;}}
+  .next-top > div:first-child{flex:1 1 auto;}
+  .next-top{display:flex; align-items:center; justify-content:space-between; gap:12px;}
+  .next-label{font-family:var(--mono); font-size:10.5px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold);}
+  .versus{display:flex; align-items:center; gap:10px; margin-top:10px;}
+  .versus img{width:40px; height:40px; border-radius:50%; background:#16171B; box-shadow:0 0 18px rgba(255,90,31,.35);}
+  .versus .vs{font-family:var(--display); font-weight:900; font-size:15px; color:var(--muted);}
+  .next-name{font-family:var(--display); font-weight:900; font-stretch:108%; text-transform:uppercase; font-size:clamp(20px,2vw,34px); line-height:1; letter-spacing:-.02em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .next-togo{text-align:right; flex-shrink:0;}
+  .next-togo .big{font-family:var(--display); font-weight:900; font-stretch:110%; font-size:clamp(26px,3vw,44px); line-height:1; color:var(--text);}
+  .next-togo .small{font-family:var(--mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-top:4px;}
+  .track{position:relative; height:16px; margin-top:16px; border-radius:999px; background:#16171B; border:1px solid var(--line); overflow:visible;}
+  .track .fill{position:absolute; left:0; top:0; bottom:0; width:0; border-radius:inherit;
+    background:linear-gradient(90deg,#FF4D6D,#FF5A1F 55%,#FFB089 85%,#3DDC97); box-shadow:0 0 22px rgba(255,90,31,.55); transition:width 1s cubic-bezier(.2,.8,.2,1); overflow:hidden;}
+  .track .fill::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent); transform:translateX(-100%); animation:shimmer 2.2s ease-in-out infinite;}
+  @keyframes shimmer{to{transform:translateX(100%);}}
+  .track .coin{position:absolute; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; left:0; border-radius:50%; transition:left 1s cubic-bezier(.2,.8,.2,1);
+    background:#050608 center/cover no-repeat; border:2px solid #FFB089; box-shadow:0 0 0 4px rgba(255,90,31,.25), 0 0 26px rgba(255,90,31,.9);}
+  .track .flag{position:absolute; right:-6px; top:-8px; font-size:20px; line-height:1;}
+  .next-foot{display:flex; justify-content:space-between; gap:12px; margin-top:12px; font-family:var(--mono); font-size:11.5px; color:var(--muted); flex-wrap:wrap;}
+  .next-foot b{color:var(--text); font-weight:500;}
 
-  .hero-stats{display:flex; justify-content:center; gap:32px; margin-top:8px;}
-  .hero-stat .k{font-family:var(--mono); font-size:9.5px; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin-bottom:4px;}
-  .hero-stat .v{font-family:var(--mono); font-size:20px; font-weight:800; color:var(--text);}
-  .hero-stat.rank .v{color:var(--teal);}
-  .hero-stat.togo .v{color:var(--exposed);}
+  .actions{display:flex; gap:10px; flex-wrap:wrap;}
+  .party-btn{position:relative; font-family:var(--mono); font-size:13px; letter-spacing:.1em; text-transform:uppercase; font-weight:500;
+    background:var(--gold); color:#050608; border:none; padding:15px 28px; border-radius:999px; cursor:pointer; display:inline-flex; align-items:center; gap:10px;
+    box-shadow:0 0 0 0 rgba(255,90,31,.6), 0 10px 40px rgba(255,90,31,.45); animation:btnPulse 2s infinite; transition:transform .15s, background .15s;}
+  .party-btn:hover{transform:translateY(-2px) scale(1.02); background:#FF7A3D;}
+  @keyframes btnPulse{0%{box-shadow:0 0 0 0 rgba(255,90,31,.55), 0 10px 40px rgba(255,90,31,.45);} 70%,100%{box-shadow:0 0 0 16px rgba(255,90,31,0), 0 10px 40px rgba(255,90,31,.45);}}
+  body.party-on .party-btn{background:var(--teal); animation:none; box-shadow:0 10px 40px rgba(61,220,151,.45);}
+  .ghost-btn{font-family:var(--mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--text); background:rgba(13,14,17,.7);
+    border:1px solid #34363C; padding:0 20px; min-height:48px; border-radius:999px; cursor:pointer;}
+  .ghost-btn:hover{border-color:var(--gold);}
 
-  .party-btn{
-    font-family:var(--mono); font-size:12px; letter-spacing:0.08em; text-transform:uppercase; font-weight:800;
-    background:var(--gold); color:#050608; border:none; padding:10px 22px; cursor:pointer;
-    display:inline-flex; align-items:center; gap:8px; transition:transform .15s, background .15s;
-    margin-top:12px;
-  }
-  .party-btn:hover{background:#FF8352; transform:translateY(-1px);}
-  body.party-on .party-btn{background:var(--teal);}
-  body.party-on .party-btn:hover{background:#6BE8B2;}
+  /* Right: the ladder */
+  .board{display:flex; flex-direction:column; min-height:0;}
+  .board-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;}
+  .board-title{font-family:var(--display); font-weight:900; font-stretch:115%; text-transform:uppercase; font-size:22px; letter-spacing:-.01em;}
+  .board-title i{font-style:normal; color:var(--gold);}
+  .switch{display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:11px; color:var(--muted); cursor:pointer; user-select:none;}
+  .switch input{position:absolute; opacity:0; width:1px; height:1px;}
+  .switch .knob{width:34px; height:20px; border-radius:999px; background:#26282D; position:relative; transition:background .2s;}
+  .switch .knob::after{content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#F2F2EF; transition:transform .2s;}
+  .switch input:checked + .knob{background:var(--gold);}
+  .switch input:checked + .knob::after{transform:translateX(14px);}
+  .switch input:focus-visible + .knob{outline:2px solid var(--gold); outline-offset:2px;}
 
-  /* LADDER */
-  .board-head{flex:0 0 auto; width:100%; display:flex; align-items:baseline; justify-content:space-between; margin:16px 0 8px; gap:10px;}
-  .board-head .eyebrow{font-family:var(--mono); font-size:10.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--gold);}
-  .board-head .method-note{font-family:var(--mono); font-size:9.5px; color:var(--muted); text-align:right; max-width:280px;}
+  .ladder{flex:1; min-height:0; overflow-y:auto; border-radius:22px; border:1px solid var(--line); background:rgba(13,14,17,.82);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); scrollbar-width:thin; scrollbar-color:#2A2C31 transparent; position:relative;}
+  .row{display:grid; grid-template-columns:30px 30px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line);}
+  .ladder.intro .row{animation:rowIn .55s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i) * 45ms);}
+  @keyframes rowIn{from{opacity:0; transform:translateX(24px);} to{opacity:1; transform:none;}}
+  .row .rk{font-family:var(--mono); font-size:11px; color:var(--muted); text-align:center;}
+  .row .lg{width:30px; height:30px; border-radius:50%; background:#16171B;}
+  .row .nm{font-weight:700; font-size:14.5px; display:flex; align-items:baseline; gap:7px; min-width:0;}
+  .row .nm b{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700;}
+  .row .nm span{font-family:var(--mono); font-size:10.5px; color:var(--muted); text-transform:uppercase; font-weight:400;}
+  .row .bar{height:6px; margin-top:7px; border-radius:999px; background:#1A1B1F; overflow:hidden;}
+  .row .bar i{display:block; height:100%; border-radius:inherit; width:0; transition:width .9s cubic-bezier(.2,.8,.2,1);}
+  .row.cold .bar i{background:linear-gradient(90deg,#5B2533,#FF4D6D);}
+  .row.warm .bar i{background:linear-gradient(90deg,#FF4D6D,#FF5A1F);}
+  .row.hot .bar i{background:linear-gradient(90deg,#FF5A1F,#FFB089,#3DDC97); box-shadow:0 0 12px rgba(255,90,31,.7);}
+  .row .rt{text-align:right;}
+  .row .fp{font-family:var(--mono); font-size:14px; font-weight:500; color:var(--text);}
+  .row .gap{font-family:var(--mono); font-size:10.5px; margin-top:2px; color:var(--muted);}
+  .row.hot .gap{color:#FFB089;}
+  .row.target{background:linear-gradient(90deg, rgba(255,90,31,.14), transparent 70%); position:relative;}
+  .row.target::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--gold); box-shadow:0 0 14px var(--gold); animation:targetBlink 1.2s ease-in-out infinite;}
+  @keyframes targetBlink{50%{opacity:.35;}}
+  .row.you{position:sticky; bottom:0; border-bottom:none; border-top:1px solid rgba(61,220,151,.4); background:rgba(8,22,16,.96);}
+  .row.you .rk{color:var(--teal); font-weight:500;}
+  .row.you .nm b{color:var(--teal);}
+  .row.you .lg{box-shadow:0 0 0 3px rgba(61,220,151,.25), 0 0 20px rgba(61,220,151,.6);}
+  .row .nm .you-tag{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; padding:2px 8px; border-radius:999px; background:var(--teal); color:#050608; text-transform:uppercase;}
+  .ladder{display:flex; flex-direction:column;} .row{flex:1 0 auto;}
+  .ladder-msg{padding:40px 20px; text-align:center; font-family:var(--mono); font-size:12px; color:var(--muted);}
 
-  .ladder-wrap{flex:1; min-height:0; width:100%; overflow-y:auto; border:1px solid var(--line); background:var(--bg-raised);}
-  .ladder-row{
-    display:grid; grid-template-columns:32px 1fr auto; gap:12px; align-items:center;
-    padding:10px 14px; border-bottom:1px solid var(--line);
-  }
-  .ladder-row:last-child{border-bottom:none;}
-  .ladder-row.closest{background:rgba(255,90,31,0.06);}
-  .ladder-rank{font-family:var(--mono); font-size:12px; color:var(--muted); text-align:center;}
-  .ladder-name{font-family:var(--mono); font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:8px;}
-  .ladder-name img{width:18px; height:18px; border-radius:50%;}
-  .ladder-sym{color:var(--muted); font-weight:500; font-size:11px; text-transform:uppercase;}
-  .ladder-meta{font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:2px;}
-  .ladder-target{text-align:right;}
-  .ladder-target .price-needed{font-family:var(--mono); font-size:14px; font-weight:700; color:var(--gold);}
-  .ladder-target .away{font-family:var(--mono); font-size:10.5px; color:var(--muted);}
-  .ladder-loading{padding:28px; text-align:center; font-family:var(--mono); font-size:11px; color:var(--muted);}
+  /* Radio */
+  .radio-panel{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:10px; padding:10px 14px; border-radius:18px; background:rgba(13,14,17,.82); border:1px solid var(--line);}
+  .play-btn{width:38px; height:38px; border-radius:50%; background:var(--teal); color:#050608; border:none; font-size:14px; cursor:pointer; flex-shrink:0;}
+  .radio-meta{flex:1 1 140px; min-width:0; font-family:var(--mono); font-size:10.5px; color:var(--muted);}
+  .radio-meta b, .radio-meta span{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .radio-meta b{color:var(--text); font-size:12px; margin-bottom:1px;}
+  .radio-panel .radio-btn{display:inline-flex; align-items:center; min-height:38px; padding:0 14px; border-radius:999px; border:1px solid #34363C; background:transparent; color:#F2F2EF; font:500 12px 'DM Mono',monospace; cursor:pointer;}
+  .radio-panel .radio-btn:disabled{opacity:.4; cursor:default;}
+  .eq{display:flex; align-items:flex-end; gap:2px; height:16px; width:18px;}
+  .eq i{flex:1; background:var(--teal); height:20%; border-radius:1px;}
+  body.radio-on .eq i{animation:eq .9s ease-in-out infinite;}
+  .eq i:nth-child(2){animation-delay:-.3s !important;} .eq i:nth-child(3){animation-delay:-.6s !important;}
+  @keyframes eq{0%,100%{height:20%;} 50%{height:100%;}}
 
-  /* RADIO */
-  .radio-panel{
-    flex:0 0 auto; width:100%; display:flex; align-items:center; gap:14px;
-    background:var(--bg-raised); border:1px solid var(--line); padding:10px 16px; margin-top:10px;
-  }
-  .play-btn{width:36px; height:36px; border-radius:50%; background:var(--teal); color:#050608; border:none; font-size:14px; cursor:pointer; flex-shrink:0;}
-  .radio-meta{font-family:var(--mono); font-size:10.5px; color:var(--muted);}
-  .radio-meta b{color:var(--text); display:block; font-size:12px; margin-bottom:1px;}
+  /* Live trade tape */
+  .tape{position:relative; z-index:2; flex:0 0 auto; height:34px; overflow:hidden; border-top:1px solid var(--line); background:rgba(5,6,8,.85);
+    display:flex; align-items:center; -webkit-mask:linear-gradient(90deg,transparent,#000 4%,#000 90%,transparent); mask:linear-gradient(90deg,transparent,#000 4%,#000 90%,transparent);}
+  .tape-label{position:absolute; left:0; top:0; bottom:0; z-index:1; display:flex; align-items:center; padding:0 14px 0 20px; font-family:var(--mono); font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); background:linear-gradient(90deg,#050608 80%,transparent);}
+  .tape-items{display:flex; gap:26px; padding-left:150px; white-space:nowrap;}
+  .tape-items span{font-family:var(--mono); font-size:12px; animation:tapeIn .4s ease-out both;}
+  .tape-items .b{color:var(--teal);} .tape-items .s{color:var(--exposed);} .tape-items .w{color:var(--muted);}
+  .tape-items .big{font-weight:500; text-shadow:0 0 10px currentColor;}
+  @keyframes tapeIn{from{opacity:0; transform:translateX(-20px);} to{opacity:1; transform:none;}}
 
-  footer.foot-bar{
-    flex:0 0 auto; z-index:1; text-align:center; padding:6px 12px;
-    border-top:1px solid var(--line); display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap;
-  }
-  .foot-note{font-family:var(--mono); font-size:9.5px; color:var(--muted); letter-spacing:0.03em;}
-  .foot-back, .foot-privacy{font-family:var(--mono); font-size:9.5px; letter-spacing:0.05em; text-transform:uppercase; color:var(--gold); text-decoration:none;}
+  footer.foot-bar{position:relative; z-index:2; flex:0 0 auto; text-align:center; padding:6px 12px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; background:#050608;}
+  .foot-note{font-family:var(--mono); font-size:9.5px; color:var(--muted); letter-spacing:.03em;}
+  .foot-back, .foot-privacy{font-family:var(--mono); font-size:9.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--gold); text-decoration:none;}
   .foot-privacy{color:var(--muted);}
   .foot-back:hover, .foot-privacy:hover{text-decoration:underline;}
 
-  /* ---------------- Mobile scaling ---------------- */
-  @media (max-width:640px){
-    main.stage{padding:12px 14px 10px;}
-    .hero-price-big{font-size:clamp(36px,13vw,58px);}
-    .hero-stats{gap:22px;}
-    .board-head{margin:12px 0 6px;}
-    .ladder-row{padding:8px 12px;}
+  /* ---------- FLIPPED! overlay ---------- */
+  .flip-ov{position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px;
+    background:radial-gradient(circle at 50% 50%, rgba(255,90,31,.35), rgba(5,6,8,.94) 60%); opacity:0; visibility:hidden; transition:opacity .35s, visibility .35s; cursor:pointer;}
+  .flip-ov.show{opacity:1; visibility:visible;}
+  .flip-ov .rays{position:absolute; width:180vmax; height:180vmax; left:50%; top:50%; margin:-90vmax 0 0 -90vmax; pointer-events:none;
+    background:repeating-conic-gradient(rgba(255,90,31,.16) 0 6deg, transparent 6deg 18deg); animation:spin 14s linear infinite; -webkit-mask:radial-gradient(circle, #000 10%, transparent 60%); mask:radial-gradient(circle, #000 10%, transparent 60%);}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .flip-ov .kicker{position:relative; font-family:var(--mono); font-size:13px; letter-spacing:.3em; text-transform:uppercase; color:var(--teal);}
+  .flip-ov .word{position:relative; font-family:var(--display); font-weight:900; font-stretch:125%; text-transform:uppercase; letter-spacing:-.03em; line-height:.9;
+    font-size:clamp(64px,15vw,230px); background:linear-gradient(180deg,#fff,#FFB089 45%,#FF5A1F); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 40px rgba(255,90,31,.8)); margin:10px 0 18px;}
+  .flip-ov.show .word{animation:slam .7s cubic-bezier(.2,1.6,.4,1) both;}
+  @keyframes slam{from{transform:scale(2.6) rotate(-6deg); opacity:0;} to{transform:none; opacity:1;}}
+  .flip-ov .who{position:relative; display:flex; align-items:center; gap:14px; font-family:var(--display); font-weight:900; font-stretch:110%; text-transform:uppercase; font-size:clamp(18px,3vw,34px);}
+  .flip-ov .who img{width:54px; height:54px; border-radius:50%;}
+  .flip-ov .sub{position:relative; margin-top:16px; font-family:var(--mono); font-size:13px; color:var(--muted);}
+
+  /* ---------- Sizes ---------- */
+  @media (max-height:760px) and (min-width:961px){
+    .hero{gap:12px;} .hero-price{font-size:clamp(52px,6.4vw,104px);} .stat{padding:9px 14px;} .stat .v{font-size:22px;}
+    .next{padding:14px 18px 16px;} .party-btn{padding:12px 22px;} .ghost-btn{min-height:42px;}
   }
-  @media (max-width:480px){
-    .hero-price-big{font-size:clamp(32px,13vw,48px);}
-    .hero-stats{gap:16px;}
-    .hero-stat .v{font-size:17px;}
-    .party-btn{padding:8px 16px; font-size:11px;}
-    .board-head .method-note{display:none;}
-    .ladder-meta{display:none;}
+  @media (max-width:960px){
+    body{overflow:auto; height:auto; min-height:100dvh;}
+    main.stage{grid-template-columns:minmax(0,1fr); gap:22px; padding:16px 16px 12px;}
+    .hero{justify-content:flex-start;}
+    .ladder{max-height:70vh;}
+    .tape{position:sticky; bottom:0;}
+  }
+  @media (max-width:520px){
+    .stats{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;}
+    .next-name{font-size:19px;} #nextZecLogo, .versus .vs{display:none;}
+    .ghost-btn{display:none;}
+    .hero-price{font-size:clamp(44px,15vw,72px);}
+    .stat{min-width:0; padding:10px 12px;} .stat .v{font-size:20px;} .stat .k{font-size:8.5px; letter-spacing:.1em;}
+    .versus img{width:32px; height:32px;}
+    .row{grid-template-columns:24px 26px minmax(0,1fr) auto; gap:9px; padding:9px 12px;}
+    .row .lg{width:26px; height:26px;}
+    .board-title{font-size:18px;}
+    .party-btn{flex:1; justify-content:center;}
+    .foot-note{display:none;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{animation:none !important; transition:none !important;}
   }
 
   /* ==== SITE HEADER: identical on every Zectastic page. Change it here, then copy this block to the other pages. ==== */
@@ -203,25 +272,12 @@
   @media(max-width:799px){html{scroll-padding-top:112px;}}
   /* ==== END SITE HEADER ==== */
 
-  /* ==== SWARM STYLE ==== */
-  body{background-image:none;}
-  h1{font-family:'Archivo','Arial Black',sans-serif !important; font-weight:900 !important; font-stretch:112%; text-transform:uppercase; letter-spacing:-0.025em !important; line-height:0.95 !important; font-size:40px !important; text-wrap:balance;}
-  @media(max-width:600px){h1{font-stretch:100%; letter-spacing:-0.02em !important;}}
-  ::selection{background:#FF5A1F; color:#050608;}
-  .ladder-wrap,.radio-panel{border-radius:18px;} .party-btn{border-radius:999px;}
-  /* ==== END SWARM STYLE ==== */
-
   /* ==== RADIO CONTROLS ==== */
   .radio-genre{appearance:none; -webkit-appearance:none; min-height:38px; padding:0 30px 0 14px; border-radius:999px; border:1px solid #34363C; background:#0D0E11 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239C9EA3' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center; color:#F2F2EF; font:500 12px 'DM Mono',monospace; letter-spacing:.04em; cursor:pointer;}
   .radio-genre:hover, .radio-genre:focus{border-color:#FF5A1F; outline:none;}
   .radio-skip{min-width:38px; justify-content:center; padding:0 12px !important;}
   .radio-skip[hidden]{display:none !important;}
   /* ==== END RADIO CONTROLS ==== */
-  .radio-panel{flex-wrap:wrap;}
-  .radio-meta{flex:1 1 160px; min-width:0;}
-  .radio-meta b, .radio-meta span{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .radio-panel .radio-btn{display:inline-flex; align-items:center; min-height:38px; padding:0 14px; border-radius:999px; border:1px solid #34363C; background:transparent; color:#F2F2EF; font:500 12px 'DM Mono',monospace; cursor:pointer;}
-  .radio-panel .radio-btn:disabled{opacity:.4; cursor:default;}
 
   /* ==== HALLOWEEN (only when html has the class "halloween") ==== */
   html.halloween body{background:#0B0414;}
@@ -243,13 +299,16 @@
   @media (prefers-reduced-motion: reduce){.hw-bat,.hw-bat .w,.hw-fog{animation:none;} .hw-bat{display:none;}}
   @media (max-width:640px){.hw-moon{top:auto; bottom:20%; right:5%; width:52px; opacity:.9;}}
   /* ==== END HALLOWEEN ==== */
-  html.halloween .party-glow{opacity:.55; background:radial-gradient(circle at 50% 18%, rgba(255,122,26,.24), transparent 55%), radial-gradient(circle at 12% 82%, rgba(139,63,217,.26), transparent 50%), radial-gradient(circle at 88% 76%, rgba(61,220,151,.14), transparent 50%);}
-  html.halloween body.party-on .party-glow{opacity:1;}
-  html.halloween .hw{position:fixed; z-index:0;}
-  html.halloween .hero-price-big{color:#FF7A1A; text-shadow:0 0 30px rgba(255,122,26,.45);}
-  html.halloween .price-eyebrow{color:#FFB37A;}
-  html.halloween .ladder-wrap, html.halloween .radio-panel{background:rgba(20,8,34,.88); border-color:#3B1F55;}
-  html.halloween .ladder-row.closest{background:rgba(255,122,26,.12);}
+
+  html.halloween body{background:#0B0414;}
+  html.halloween .hw{position:fixed; z-index:1;}
+  html.halloween .hero-price{background:linear-gradient(180deg,#FFF1DC,#FFB37A 40%,#FF7A1A); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 0 30px rgba(255,122,26,.5));}
+  @media (min-width:961px){html.halloween .hw-moon{right:auto; left:41%; top:9%;}}
+  html.halloween .eyebrow{color:#FFB37A;}
+  html.halloween .stat, html.halloween .ladder, html.halloween .radio-panel{background:rgba(20,8,34,.86); border-color:#3B1F55;}
+  html.halloween .next{background:linear-gradient(135deg, rgba(139,63,217,.25), rgba(20,8,34,.92) 50%, rgba(255,122,26,.12)); border-color:rgba(139,63,217,.6);}
+  html.halloween .row{border-color:#2A1640;}
+  html.halloween .row.target{background:linear-gradient(90deg, rgba(255,122,26,.18), transparent 70%);}
   html.halloween .party-btn{background:#FF7A1A;}
   html.halloween body.party-on .party-btn{background:#8B3FD9; color:#fff;}
 </style>
@@ -289,6 +348,12 @@
 
 <canvas id="confettiCanvas"></canvas>
 <div class="party-glow"></div>
+
+
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
+<div class="lasers" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<canvas id="confettiCanvas" aria-hidden="true"></canvas>
 
 <!-- SITE HEADER: identical on every Zectastic page. Change it here, then copy this block to the other pages. -->
 <header class="zh">
@@ -378,45 +443,82 @@
 </script>
 
 
-<main class="stage">
-  <div class="price-block">
-    <div class="price-eyebrow">ZEC / USD</div>
-    <div class="hero-price-row">
-      <span class="hero-price-diamond left">◈</span>
-      <div class="hero-price-big mono" id="zecPrice">—.—</div>
-      <span class="hero-price-diamond right">◈</span>
-    </div>
-    <div class="hero-stats">
-      <div class="hero-stat rank"><div class="k">Current Rank</div><div class="v mono" id="zecRank">#—</div></div>
-      <div class="hero-stat togo"><div class="k">Coins To Flip</div><div class="v mono" id="coinsToFlip">—</div></div>
-    </div>
-    <button class="party-btn" id="partyBtn"><span id="partyIcon">🎉</span> <span id="partyLabel">Start the Party</span></button>
-  </div>
 
-  <div class="board-head">
-    <div class="eyebrow">◈ The Ladder — every coin between ZEC and the top</div>
-    <div class="method-note">Flip price = target's market cap ÷ ZEC's circulating supply.</div>
-  </div>
-  <div class="ladder-wrap">
-    <div class="ladder" id="ladderList">
-      <div class="ladder-loading">Loading the board…</div>
+<main class="stage" id="stage">
+  <section class="hero" aria-label="ZEC price and next flip">
+    <div>
+      <div class="eyebrow price-eyebrow"><span class="live-dot"></span><span id="eyebrowText">ZEC / USD · Live</span></div>
+      <div class="price-wrap" style="margin-top:12px;"><div class="hero-price" id="zecPrice">$—.——</div></div>
+      <div><span class="chg" id="zecChg">— 24h</span></div>
     </div>
-  </div>
 
-  <div class="radio-panel">
-    <button class="play-btn" id="playBtn" type="button" aria-label="Play the radio">▶</button>
-    <div class="radio-meta"><b id="radioName">Zectastic Radio</b><span id="radioState" aria-live="polite">Pick a style and press play</span></div>
-    <select class="radio-genre" id="radioGenre" aria-label="Radio style"></select>
-    <button class="radio-btn radio-skip" id="radioNext" type="button" aria-label="Next station" title="Next station" disabled>Next »</button>
-    <audio id="radioAudio" preload="none"></audio>
-  </div>
+    <div class="stats">
+      <div class="stat rank"><div class="k">Rank</div><div class="v" id="zecRank">#—</div></div>
+      <div class="stat togo"><div class="k">Coins to flip</div><div class="v" id="coinsToFlip">—</div></div>
+      <div class="stat"><div class="k">Market cap</div><div class="v" id="zecCap">—</div></div>
+    </div>
+
+    <div class="next" id="nextCard">
+      <div class="next-top">
+        <div style="min-width:0;">
+          <div class="next-label">◈ Next flip</div>
+          <div class="versus">
+            <img id="nextZecLogo" alt="">
+            <span class="vs">VS</span>
+            <img id="nextLogo" alt="">
+            <div class="next-name" id="nextName">Loading…</div>
+          </div>
+        </div>
+        <div class="next-togo"><div class="big" id="nextTogo">—</div><div class="small">to go</div></div>
+      </div>
+      <div class="track" aria-hidden="true"><div class="fill" id="nextFill"></div><div class="coin" id="nextCoin"></div><span class="flag">🏁</span></div>
+      <div class="next-foot"><span>ZEC needs <b id="nextPrice">—</b></span><span><b id="nextPct">—</b> of the way there</span></div>
+    </div>
+
+    <div class="actions">
+      <button class="party-btn" id="partyBtn" type="button"><span id="partyIcon">🎉</span> <span id="partyLabel">Start the Party</span></button>
+      <button class="ghost-btn" id="fsBtn" type="button">⛶ Full screen</button>
+    </div>
+  </section>
+
+  <section class="board" aria-label="The flippening ladder">
+    <div class="board-head">
+      <div class="board-title">The <i>Ladder</i></div>
+      <label class="switch" title="Hide stablecoins, wrapped, staked and tokenised assets">
+        <input type="checkbox" id="realOnly" checked><span class="knob"></span> Real coins only
+      </label>
+    </div>
+    <div class="ladder intro" id="ladderList"><div class="ladder-msg">Loading the board…</div></div>
+
+    <div class="radio-panel">
+      <button class="play-btn" id="playBtn" type="button" aria-label="Play the radio">▶</button>
+      <div class="eq" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="radio-meta"><b id="radioName">Zectastic Radio</b><span id="radioState" aria-live="polite">Pick a style and press play</span></div>
+      <select class="radio-genre" id="radioGenre" aria-label="Radio style"></select>
+      <button class="radio-btn radio-skip" id="radioNext" type="button" aria-label="Next station" title="Next station" disabled>Next »</button>
+      <audio id="radioAudio" preload="none"></audio>
+    </div>
+  </section>
 </main>
 
+<div class="tape" aria-label="Live ZEC trades on Kraken">
+  <div class="tape-label">Live trades</div>
+  <div class="tape-items" id="tape"><span class="w">Waiting for the first trade…</span></div>
+</div>
+
 <footer class="foot-bar">
-  <div class="foot-note">MARKET DATA: COINGECKO · RADIO: STATIONS VIA RADIO-BROWSER.INFO · UPDATES EVERY 60S · © 2026 ZECTASTIC</div>
+  <div class="foot-note">MARKET DATA: COINGECKO · LIVE PRICE &amp; TRADES: KRAKEN · RADIO: RADIO-BROWSER.INFO · © 2026 ZECTASTIC</div>
   <a class="foot-privacy" href="/privacy">Privacy</a>
   <a class="foot-back" href="/">← Back to the Tracker</a>
 </footer>
+
+<div class="flip-ov" id="flipOv" role="alert" aria-live="assertive">
+  <div class="rays"></div>
+  <div class="kicker">Flippening</div>
+  <div class="word">Flipped!</div>
+  <div class="who"><img id="flipZec" alt=""> <span>ZEC passed</span> <img id="flipLogo" alt=""> <span id="flipName">—</span></div>
+  <div class="sub" id="flipSub">—</div>
+</div>
 
 <script>
   /* ---------------- Radio, shared play state ---------------- */
@@ -552,6 +654,7 @@
   const radioGenre = document.getElementById('radioGenre'), radioNext = document.getElementById('radioNext');
   radioGenre.innerHTML = GENRES.map(function(g){ return '<option value="' + g.id + '">' + g.label + '</option>'; }).join('');
   const radio = makeRadio(audio, function(s, info){
+    document.body.classList.toggle('radio-on', s === 'playing');
     playBtn.textContent = {idle: '▶', connecting: '…', playing: '❚❚', offline: '!', blocked: '▶'}[s];
     radioName.textContent = info.station && (s === 'playing' || s === 'connecting') ? info.station.name : 'Zectastic Radio';
     radioState.textContent = {
@@ -569,146 +672,335 @@
   radioNext.addEventListener('click', function(){ radio.next(); });
   playBtn.addEventListener('click', function(){ radio.toggle(); });
 
-  /* ---------------- Party mode: glow + confetti + music ---------------- */
-  const partyBtn = document.getElementById('partyBtn');
-  const partyIcon = document.getElementById('partyIcon');
-  const partyLabel = document.getElementById('partyLabel');
-  let partyOn = false;
 
+  /* ================= FLIPPENING PARTY ================= */
+  const $ = id => document.getElementById(id);
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const safeImg = u => (typeof u === 'string' && u.indexOf('https://') === 0) ? u : '';
+  const fmtUSD = n => n == null || !isFinite(n) ? '—' : n.toLocaleString('en-US', {style:'currency', currency:'USD', minimumFractionDigits:2, maximumFractionDigits: n < 10 ? 4 : 2});
+  const fmtCompact = n => n == null || !isFinite(n) ? '—' : '$' + Intl.NumberFormat('en-US', {notation:'compact', maximumFractionDigits:2}).format(n);
+
+  /* ---------- Which coins count as real rivals ----------
+     Stablecoins, wrapped and staked copies, and tokenised funds or loans
+     are not rivals. They can be shown again with the switch. */
+  const NOT_RIVALS = new Set(['tether','usd-coin','dai','ethena-usde','usds','first-digital-usd','paypal-usd','usd1-wlfi','true-usd','binance-usd','usdd','ripple-usd','usdtb','falcon-finance','global-dollar','susds','ethena-staked-usde','blackrock-usd-institutional-digital-liquidity-fund','tether-gold','pax-gold','figure-heloc','staked-ether','wrapped-steth','wrapped-bitcoin','weth','wrapped-beacon-eth','coinbase-wrapped-btc','wrapped-eeth','jito-staked-sol','kelp-dao-restaked-eth','lombard-staked-btc','binance-staked-sol','rocket-pool-eth','mantle-staked-ether','solv-btc','wbnb','wrapped-solana','bridged-usdc','usual-usd','stasis-eurs','euro-coin','syrupusdc','ondo-us-dollar-yield']);
+  function isRival(c){
+    if (NOT_RIVALS.has(c.id)) return false;
+    const n = String(c.name || ''), s = String(c.symbol || '');
+    if (/wrapped|staked|bridged|restaked|heloc|treasur|tokeni[sz]ed|\bgold\b|liquidity fund/i.test(n)) return false;
+    if (/usd|eur|gbp/i.test(s + ' ' + n) && Math.abs((+c.current_price || 0) - 1) < 0.05) return false;
+    return true;
+  }
+
+  const S = {price:null, chg:null, circ:null, img:'', coins:[], realOnly:true, prevAbove:null, ids:'', first:true};
+  try { S.realOnly = localStorage.getItem('zf_real') !== '0'; } catch (e) {}
+  $('realOnly').checked = S.realOnly;
+  $('realOnly').addEventListener('change', e => {
+    S.realOnly = e.target.checked; S.prevAbove = null; S.ids = '';
+    try { localStorage.setItem('zf_real', S.realOnly ? '1' : '0'); } catch (err) {}
+    $('ladderList').classList.add('intro');
+    render();
+  });
+
+  /* ---------- Render everything from the current state ---------- */
+  function render(){
+    if (S.price == null || !S.circ || !S.coins.length) return;
+    const zecCap = S.price * S.circ;
+    const all = S.coins.filter(c => c.id !== 'zcash' && c.market_cap > 0);
+    const liveRank = all.filter(c => c.market_cap > zecCap).length + 1;
+    const above = all.filter(c => c.market_cap > zecCap && (!S.realOnly || isRival(c))).sort((a, b) => b.market_cap - a.market_cap);
+
+    $('zecRank').textContent = '#' + liveRank;
+    $('coinsToFlip').textContent = above.length;
+    $('zecCap').textContent = fmtCompact(zecCap);
+
+    // A flip: a coin that was above ZEC a moment ago is now below it.
+    const nowIds = new Set(above.map(c => c.id));
+    if (S.prevAbove) {
+      S.prevAbove.forEach(id => {
+        if (!nowIds.has(id)) { const c = all.find(x => x.id === id); if (c && c.market_cap < zecCap) celebrate(c); }
+      });
+    }
+    S.prevAbove = nowIds;
+
+    // Next flip card
+    const next = above[above.length - 1];
+    if (next) {
+      const flip = next.market_cap / S.circ, pct = Math.min(100, S.price / flip * 100), togo = (flip / S.price - 1) * 100;
+      $('nextName').textContent = next.name;
+      $('nextLogo').src = safeImg(next.image);
+      $('nextTogo').textContent = '+' + togo.toFixed(togo < 10 ? 2 : 1) + '%';
+      $('nextPrice').textContent = fmtUSD(flip);
+      $('nextPct').textContent = pct.toFixed(1) + '%';
+      $('nextFill').style.width = pct + '%';
+      $('nextCoin').style.left = pct + '%';
+    } else {
+      $('nextName').textContent = 'Nobody. ZEC is #1';
+      $('nextTogo').textContent = '👑'; $('nextFill').style.width = '100%'; $('nextCoin').style.left = '100%';
+    }
+
+    // Ladder: Bitcoin on top, ZEC at the bottom, climbing up.
+    const list = $('ladderList');
+    const ids = above.map(c => c.id).join(',');
+    if (ids !== S.ids) {
+      S.ids = ids;
+      const rows = above.map((c, i) => `
+        <div class="row" data-id="${esc(c.id)}" style="--i:${i}">
+          <div class="rk">#${Number(c.market_cap_rank) || ''}</div>
+          <img class="lg" src="${esc(safeImg(c.image))}" alt="" loading="lazy">
+          <div style="min-width:0;"><div class="nm"><b>${esc(c.name)}</b><span>${esc(c.symbol)}</span></div><div class="bar"><i></i></div></div>
+          <div class="rt"><div class="fp"></div><div class="gap"></div></div>
+        </div>`).join('');
+      const you = `
+        <div class="row you" style="--i:${above.length}">
+          <div class="rk" id="youRank"></div>
+          <img class="lg" src="${esc(S.img)}" alt="">
+          <div style="min-width:0;"><div class="nm"><b>Zcash</b><span class="you-tag">You are here</span></div></div>
+          <div class="rt"><div class="fp" id="youPrice"></div><div class="gap">${above.length ? above.length + ' to go' : 'Top of the world'}</div></div>
+        </div>`;
+      list.innerHTML = (above.length ? rows : '<div class="ladder-msg">The board is clear. ZEC is on top. 👑</div>') + you;
+      if (S.first) { S.first = false; list.scrollTop = list.scrollHeight; }
+      setTimeout(() => list.classList.remove('intro'), 1400);
+    }
+    [...list.querySelectorAll('.row[data-id]')].forEach((row, i) => {
+      const c = above[i]; if (!c) return;
+      const flip = c.market_cap / S.circ, pct = Math.min(100, S.price / flip * 100), togo = (flip / S.price - 1) * 100;
+      row.className = 'row ' + (pct >= 70 ? 'hot' : pct >= 35 ? 'warm' : 'cold') + (i === above.length - 1 ? ' target' : '');
+      row.querySelector('.bar i').style.width = pct.toFixed(2) + '%';
+      row.querySelector('.fp').textContent = fmtUSD(flip);
+      row.querySelector('.gap').textContent = '+' + (togo >= 1000 ? Math.round(togo).toLocaleString('en-US') : togo.toFixed(1)) + '% · ' + pct.toFixed(1) + '% there';
+    });
+    if ($('youRank')) $('youRank').textContent = '#' + liveRank;
+    if ($('youPrice')) $('youPrice').textContent = fmtUSD(S.price);
+  }
+
+  /* ---------- Price display ---------- */
+  let lastShown = null, flashT = 0;
+  function showPrice(p, chg){
+    if (!isFinite(p)) return;
+    S.price = p;
+    const el = $('zecPrice');
+    el.textContent = fmtUSD(p);
+    if (lastShown != null && p !== lastShown) {
+      el.classList.remove('up', 'down'); void el.offsetWidth;
+      el.classList.add(p > lastShown ? 'up' : 'down');
+      clearTimeout(flashT); flashT = setTimeout(() => el.classList.remove('up', 'down'), 450);
+    }
+    lastShown = p;
+    if (chg != null && isFinite(chg)) {
+      S.chg = chg;
+      const c = $('zecChg');
+      c.className = 'chg ' + (chg >= 0 ? 'up' : 'down');
+      c.textContent = (chg >= 0 ? '▲ ' : '▼ ') + Math.abs(chg).toFixed(2) + '% · 24h';
+    }
+    render();
+  }
+
+  /* ---------- Market data: CoinGecko, every 60 s ---------- */
+  let krakenLive = false;
+  async function loadBoard(){
+    try {
+      const [zr, mr] = await Promise.all([
+        fetch('https://api.coingecko.com/api/v3/coins/zcash?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false'),
+        fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=80&page=1&sparkline=false')
+      ]);
+      if (!zr.ok || !mr.ok) throw new Error('feed');
+      const z = await zr.json(), m = await mr.json();
+      S.circ = z.market_data.circulating_supply;
+      S.img = safeImg(z.image && (z.image.large || z.image.small)) || S.img;
+      ['nextZecLogo', 'flipZec'].forEach(id => { $(id).src = S.img; });
+      $('nextCoin').style.backgroundImage = S.img ? 'url("' + S.img + '")' : '';
+      S.coins = Array.isArray(m) ? m : [];
+      if (!krakenLive || S.price == null) showPrice(z.market_data.current_price.usd, z.market_data.price_change_percentage_24h);
+      else { if (S.chg == null) showPrice(S.price, z.market_data.price_change_percentage_24h); else render(); }
+    } catch (e) {
+      if (!S.coins.length) $('ladderList').innerHTML = '<div class="ladder-msg">Feed unavailable, retrying shortly.</div>';
+    }
+  }
+  loadBoard();
+  setInterval(loadBoard, 60000);
+
+  /* ---------- Live price and trades: Kraken ---------- */
+  const tape = $('tape');
+  function addTrade(side, qty, price){
+    if (tape.firstElementChild && tape.firstElementChild.classList.contains('w')) tape.innerHTML = '';
+    const s = document.createElement('span');
+    const big = qty * price >= 25000;
+    s.className = (side === 'buy' ? 'b' : 's') + (big ? ' big' : '');
+    s.textContent = (side === 'buy' ? '▲ BUY ' : '▼ SELL ') + qty.toLocaleString('en-US', {maximumFractionDigits: qty < 10 ? 3 : 1}) + ' ZEC @ ' + fmtUSD(price) + (big ? ' 🐋' : '');
+    tape.insertBefore(s, tape.firstChild);
+    while (tape.children.length > 40) tape.removeChild(tape.lastChild);
+    emitFromPrice(side === 'buy' ? '#3DDC97' : '#FF4D6D', big ? 26 : 8);
+  }
+  (function(){
+    let wait = 1000;
+    function go(){
+      let ws; try { ws = new WebSocket('wss://ws.kraken.com/v2'); } catch (e) { return; }
+      ws.onopen = () => {
+        wait = 1000;
+        ws.send(JSON.stringify({method:'subscribe', params:{channel:'ticker', symbol:['ZEC/USD']}}));
+        ws.send(JSON.stringify({method:'subscribe', params:{channel:'trade', symbol:['ZEC/USD'], snapshot:false}}));
+      };
+      ws.onmessage = e => {
+        try {
+          const msg = JSON.parse(e.data);
+          if (msg.channel === 'ticker' && msg.data) msg.data.forEach(t => { krakenLive = true; showPrice(+t.last, +t.change_pct); });
+          if (msg.channel === 'trade' && msg.type === 'update' && msg.data) msg.data.forEach(t => { krakenLive = true; addTrade(t.side, +t.qty, +t.price); showPrice(+t.price); });
+        } catch (err) {}
+      };
+      ws.onclose = () => { krakenLive = false; setTimeout(go, wait); wait = Math.min(wait * 2, 30000); };
+      ws.onerror = () => ws.close();
+    }
+    go();
+  })();
+
+  /* ---------- Background: grid floor, rising embers, trade sparks ---------- */
+  const bg = $('bgCanvas'), g = bg.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  function sizeBg(){ DPR = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; bg.width = W * DPR; bg.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  addEventListener('resize', sizeBg); sizeBg();
+  const embers = Array.from({length: 70}, () => ({x: Math.random(), y: Math.random(), r: .6 + Math.random() * 1.8, v: .0006 + Math.random() * .0016, a: .2 + Math.random() * .6}));
+  let sparks = [];
+  function emitFromPrice(color, n){
+    if (REDUCED) return;
+    const r = $('zecPrice').getBoundingClientRect();
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
+      sparks.push({x: r.left + Math.random() * r.width, y: r.top + r.height * (.3 + Math.random() * .5), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 1.5, life: 1, c: color});
+    }
+  }
+  const PARTY_COLORS = ['255,90,31', '61,220,151', '255,77,109', '139,92,246'];
+  let gridOff = 0, lastT = performance.now();
+  function drawBg(t){
+    const dt = Math.min(50, t - lastT); lastT = t;
+    const party = document.body.classList.contains('party-on');
+    const beat = party ? 1 - ((t % 469) / 469) : 0;
+    const col = party ? PARTY_COLORS[Math.floor(t / 1876) % PARTY_COLORS.length] : (document.documentElement.classList.contains('halloween') ? '139,63,217' : '255,90,31');
+    g.clearRect(0, 0, W, H);
+    // horizon glow
+    const hy = H * .64;
+    const glow = g.createRadialGradient(W / 2, hy, 0, W / 2, hy, Math.max(W, H) * .6);
+    glow.addColorStop(0, `rgba(${col},${.22 + beat * .18})`); glow.addColorStop(1, 'rgba(5,6,8,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    // perspective grid floor
+    gridOff = (gridOff + dt * (party ? .0009 : .00025)) % 1;
+    g.lineWidth = 1;
+    for (let i = 0; i < 18; i++) {
+      const z = (i + gridOff) / 18, y = hy + (H - hy) * z * z;
+      g.strokeStyle = `rgba(${col},${(.05 + z * .35) * (1 + beat * .8)})`;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    }
+    for (let i = -14; i <= 14; i++) {
+      g.strokeStyle = `rgba(${col},${.16 + beat * .2})`;
+      g.beginPath(); g.moveTo(W / 2 + i * 14, hy); g.lineTo(W / 2 + i * W * .16, H); g.stroke();
+    }
+    // embers
+    embers.forEach(e => {
+      e.y -= e.v * dt * (party ? 3 : 1) * .06; if (e.y < -.02) { e.y = 1.02; e.x = Math.random(); }
+      g.fillStyle = `rgba(${col},${e.a * (party ? 1 : .7)})`;
+      g.beginPath(); g.arc(e.x * W, e.y * H, e.r * (1 + beat * .6), 0, Math.PI * 2); g.fill();
+    });
+    // trade sparks
+    sparks = sparks.filter(s => s.life > 0);
+    sparks.forEach(s => {
+      s.x += s.vx; s.y += s.vy; s.vy += .08; s.life -= .018;
+      g.globalAlpha = Math.max(0, s.life); g.fillStyle = s.c;
+      g.beginPath(); g.arc(s.x, s.y, 2.2, 0, Math.PI * 2); g.fill();
+    });
+    g.globalAlpha = 1;
+    if (!REDUCED) requestAnimationFrame(drawBg);
+  }
+  requestAnimationFrame(drawBg);
+
+  /* ---------- Confetti ---------- */
+  const canvas = $('confettiCanvas'), ctx = canvas.getContext('2d');
+  const colors = ['#FF5A1F', '#3DDC97', '#FF4D6D', '#F2F2EF', '#FFB089'];
+  let particles = [], sprinkle = null, confettiRunning = false;
+  function sizeConfetti(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+  addEventListener('resize', sizeConfetti); sizeConfetti();
+  function burstConfetti(n, fromCenter){
+    if (REDUCED) return;
+    for (let i = 0; i < n; i++) {
+      const p = {x: Math.random() * canvas.width, y: -20, w: 6 + Math.random() * 7, h: 8 + Math.random() * 9, color: colors[Math.floor(Math.random() * colors.length)],
+        vy: 2 + Math.random() * 3, vx: (Math.random() - .5) * 2, rot: Math.random() * 360, vr: (Math.random() - .5) * 12, life: 0};
+      if (fromCenter) { const a = Math.random() * Math.PI * 2, s = 6 + Math.random() * 12; p.x = canvas.width / 2; p.y = canvas.height / 2; p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s - 4; }
+      particles.push(p);
+    }
+    if (!confettiRunning) { confettiRunning = true; requestAnimationFrame(confettiLoop); }
+  }
+  function confettiLoop(){
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.vy += .06; p.vx *= .99; p.y += p.vy; p.x += p.vx; p.rot += p.vr; p.life++;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * Math.PI / 180); ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+    });
+    particles = particles.filter(p => p.y < canvas.height + 30 && p.life < 700);
+    if (particles.length) requestAnimationFrame(confettiLoop); else { confettiRunning = false; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+  }
+
+  /* ---------- Sound: a short airhorn, only after the party button was pressed ---------- */
+  let actx = null;
+  function airhorn(){
+    if (!actx) return;
+    const t0 = actx.currentTime;
+    [0, .28, .56, .84].forEach((d, k) => {
+      const len = k === 3 ? .7 : .22;
+      [440, 554, 659].forEach(f => {
+        const o = actx.createOscillator(), gn = actx.createGain(), lp = actx.createBiquadFilter();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f * (k === 3 ? 1.5 : 1), t0 + d);
+        lp.type = 'lowpass'; lp.frequency.value = 2200;
+        gn.gain.setValueAtTime(0, t0 + d); gn.gain.linearRampToValueAtTime(.08, t0 + d + .02); gn.gain.setValueAtTime(.08, t0 + d + len - .04); gn.gain.linearRampToValueAtTime(0, t0 + d + len);
+        o.connect(lp); lp.connect(gn); gn.connect(actx.destination); o.start(t0 + d); o.stop(t0 + d + len + .02);
+      });
+    });
+  }
+
+  /* ---------- FLIPPED! ---------- */
+  const ov = $('flipOv'); let ovT = 0;
+  function celebrate(c){
+    $('flipLogo').src = safeImg(c.image);
+    $('flipName').textContent = c.name;
+    $('flipSub').textContent = 'ZEC market cap ' + fmtCompact(S.price * S.circ) + ' vs ' + c.name + ' ' + fmtCompact(c.market_cap) + ' · ' + new Date().toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'});
+    ov.classList.add('show');
+    burstConfetti(320, true); setTimeout(() => burstConfetti(200), 600);
+    airhorn();
+    clearTimeout(ovT); ovT = setTimeout(() => ov.classList.remove('show'), 8000);
+  }
+  ov.addEventListener('click', () => ov.classList.remove('show'));
+  // Preview for streams: add ?demo=flip to the address to see the celebration.
+  if (/[?&]demo=flip/.test(location.search)) {
+    const t = setInterval(() => {
+      if (!S.prevAbove || !S.prevAbove.size) return;
+      clearInterval(t);
+      const ids = [...S.prevAbove]; const c = S.coins.find(x => x.id === ids[ids.length - 1]);
+      if (c) setTimeout(() => celebrate(c), 1500);
+    }, 500);
+  }
+
+  /* ---------- Party mode ---------- */
+  const partyBtn = $('partyBtn'), partyIcon = $('partyIcon'), partyLabel = $('partyLabel');
+  let partyOn = false;
   partyBtn.addEventListener('click', () => {
     partyOn = !partyOn;
     document.body.classList.toggle('party-on', partyOn);
     partyIcon.textContent = partyOn ? '🛑' : '🎉';
     partyLabel.textContent = partyOn ? 'Stop the Party' : 'Start the Party';
     if (partyOn) {
+      try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
       radio.start();
-      burstConfetti(140);
-      startSprinkle();
-    } else {
-      stopSprinkle();
-    }
+      burstConfetti(180, true);
+      sprinkle = sprinkle || setInterval(() => burstConfetti(5), 450);
+    } else { clearInterval(sprinkle); sprinkle = null; }
   });
 
-  /* ---------------- Confetti (vanilla canvas, no dependencies) ---------------- */
-  const canvas = document.getElementById('confettiCanvas');
-  const ctx = canvas.getContext('2d');
-  const colors = ['#FF5A1F', '#3DDC97', '#FF4D6D', '#F2F2EF'];
-  let particles = [];
-  let sprinkleInterval = null;
-
-  function resizeCanvas(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
-  window.addEventListener('resize', resizeCanvas);
-  resizeCanvas();
-
-  function makeParticle(){
-    return {
-      x: Math.random() * canvas.width,
-      y: -20,
-      w: 6 + Math.random() * 6,
-      h: 8 + Math.random() * 8,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      speedY: 2 + Math.random() * 3,
-      speedX: (Math.random() - 0.5) * 2,
-      rotation: Math.random() * 360,
-      rotationSpeed: (Math.random() - 0.5) * 10,
-      life: 0
-    };
-  }
-
-  function burstConfetti(count){
-    for (let i = 0; i < count; i++) particles.push(makeParticle());
-  }
-
-  function startSprinkle(){
-    if (sprinkleInterval) return;
-    sprinkleInterval = setInterval(() => { if (partyOn) burstConfetti(6); }, 500);
-  }
-  function stopSprinkle(){
-    clearInterval(sprinkleInterval);
-    sprinkleInterval = null;
-  }
-
-  function animate(){
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    particles.forEach(p => {
-      p.y += p.speedY;
-      p.x += p.speedX;
-      p.rotation += p.rotationSpeed;
-      p.life++;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rotation * Math.PI / 180);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      ctx.restore();
-    });
-    particles = particles.filter(p => p.y < canvas.height + 30 && p.life < 600);
-    requestAnimationFrame(animate);
-  }
-  animate();
-
-  /* ---------------- Live flippening data via CoinGecko ---------------- */
-  const fmtUSD = (n, opts={}) => n == null ? '—' : n.toLocaleString('en-US', {style:'currency', currency:'USD', maximumFractionDigits: n < 10 ? 4 : 2, ...opts});
-  const fmtCompact = (n) => n == null ? '—' : '$' + Intl.NumberFormat('en-US', {notation:'compact', maximumFractionDigits:2}).format(n);
-
-  // Text from the data feed is shown as plain text, never read as page code.
-  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  const safeImg = u => (typeof u === 'string' && u.indexOf('https://') === 0) ? esc(u) : '';
-
-  async function loadFlippeningBoard(){
-    try {
-      const [zecRes, marketsRes] = await Promise.all([
-        fetch('https://api.coingecko.com/api/v3/coins/zcash?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false'),
-        fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=60&page=1&sparkline=false')
-      ]);
-      if (!zecRes.ok || !marketsRes.ok) throw new Error('bad response');
-      const zecData = await zecRes.json();
-      const markets = await marketsRes.json();
-
-      const zecPrice = zecData.market_data.current_price.usd;
-      const zecRank = zecData.market_cap_rank;
-      const zecMarketCap = zecData.market_data.market_cap.usd;
-      const zecCirculating = zecData.market_data.circulating_supply;
-
-      document.getElementById('zecPrice').textContent = fmtUSD(zecPrice);
-      document.getElementById('zecRank').textContent = zecRank ? '#' + zecRank : '#—';
-
-      const above = markets
-        .filter(c => c.id !== 'zcash' && c.market_cap > zecMarketCap)
-        .sort((a, b) => a.market_cap - b.market_cap);
-
-      document.getElementById('coinsToFlip').textContent = above.length;
-
-      if (above.length === 0) {
-        document.getElementById('ladderList').innerHTML = '<div class="ladder-loading">The board is clear. ZEC is on top.</div>';
-        return;
-      }
-
-      const ladderHTML = above.map((c, i) => {
-        const flipPrice = c.market_cap / zecCirculating;
-        const pct = Math.min(100, (zecPrice / flipPrice) * 100);
-        return `
-          <div class="ladder-row ${i === 0 ? 'closest' : ''}">
-            <div class="ladder-rank">#${Number(c.market_cap_rank) || ''}</div>
-            <div>
-              <div class="ladder-name"><img src="${safeImg(c.image)}" alt="" loading="lazy"> ${esc(c.name)} <span class="ladder-sym">${esc(c.symbol)}</span></div>
-              <div class="ladder-meta">Market cap ${fmtCompact(c.market_cap)}</div>
-            </div>
-            <div class="ladder-target">
-              <div class="price-needed">${fmtUSD(flipPrice)}</div>
-              <div class="away">${pct.toFixed(1)}% there</div>
-            </div>
-          </div>`;
-      }).join('');
-
-      document.getElementById('ladderList').innerHTML = ladderHTML;
-    } catch (e) {
-      document.getElementById('ladderList').innerHTML = '<div class="ladder-loading">Feed unavailable, retrying shortly.</div>';
-    }
-  }
-
-  loadFlippeningBoard();
-  setInterval(loadFlippeningBoard, 60000);
+  /* ---------- Full screen, for livestreams ---------- */
+  const fsBtn = $('fsBtn');
+  if (!document.documentElement.requestFullscreen) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+  });
+  document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen'; });
 </script>
 
 <script>
@@ -724,7 +1016,7 @@
     w.innerHTML = '<div class="hw-moon"></div><div class="hw-fog"></div><div class="hw-fog b"></div>' + bats;
     host.insertBefore(w, host.firstChild);
   }
-  document.addEventListener('DOMContentLoaded', function(){ add(document.getElementById('stage') || document.body); });
+  document.addEventListener('DOMContentLoaded', function(){ add(document.body); });
 })();
 </script>
 <script>
@@ -732,7 +1024,7 @@
 (function(){
   if (!window.ZEC_HALLOWEEN) return;
   addEventListener('DOMContentLoaded', function(){
-    var e = document.querySelector('.price-eyebrow'); if (e) e.textContent = 'ZEC / USD · Halloween party';
+    var e = document.getElementById('eyebrowText'); if (e) e.textContent = 'ZEC / USD · Halloween party';
     var l = document.getElementById('partyLabel'); if (l) l.textContent = 'Start the spooky party';
     var b = document.getElementById('partyBtn');
     if (b && l) b.addEventListener('click', function(){ setTimeout(function(){ l.textContent = document.body.classList.contains('party-on') ? 'Stop the spooky party' : 'Start the spooky party'; }, 0); });
