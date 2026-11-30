@@ -797,7 +797,12 @@
     render();
   }
 
-  /* ---------- Market data: CoinGecko, every 60 s ---------- */
+  /* ---------- Market data: CoinGecko every 15 minutes, prices live ----------
+     CoinGecko gives the list, logos and each coin's supply (market cap ÷
+     price). The prices come live from Kraken, for ZEC and for every coin on
+     the ladder that Kraken lists, so the market caps move with each trade.
+     Coins Kraken does not list keep CoinGecko's value. When CoinGecko says
+     slow down, the next ask waits longer (30, then 45 minutes). */
   let krakenLive = false;
   async function loadBoard(){
     try {
@@ -805,21 +810,33 @@
         fetch('https://api.coingecko.com/api/v3/coins/zcash?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false'),
         fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=80&page=1&sparkline=false')
       ]);
-      if (!zr.ok || !mr.ok) throw new Error('feed');
+      if (!zr.ok || !mr.ok) throw new Error(zr.status === 429 || mr.status === 429 ? 'slow' : 'feed');
       const z = await zr.json(), m = await mr.json();
       S.circ = z.market_data.circulating_supply;
       S.img = safeImg(z.image && (z.image.large || z.image.small)) || S.img;
       ['nextZecLogo', 'flipZec'].forEach(id => { $(id).src = S.img; });
       $('nextCoin').style.backgroundImage = S.img ? 'url("' + S.img + '")' : '';
-      S.coins = Array.isArray(m) ? m : [];
+      S.coins = (Array.isArray(m) ? m : []).map(c => {
+        const old = S.coins.find(o => o.id === c.id);
+        const supply = c.current_price > 0 && c.market_cap > 0 ? c.market_cap / c.current_price : 0;
+        // A live price newer than this list wins until the next list.
+        if (old && old._live && supply > 0) { c.current_price = old.current_price; c.market_cap = old.current_price * supply; c._live = true; }
+        return Object.assign(c, {_supply: supply, _cg: +c.current_price || 0});
+      });
+      subscribeLadder();
       if (!krakenLive || S.price == null) showPrice(z.market_data.current_price.usd, z.market_data.price_change_percentage_24h);
       else { if (S.chg == null) showPrice(S.price, z.market_data.price_change_percentage_24h); else render(); }
+      boardWait = 900000;
     } catch (e) {
+      boardWait = Math.min(boardWait + 900000, 2700000);
       if (!S.coins.length) $('ladderList').innerHTML = '<div class="ladder-msg">Feed unavailable, retrying shortly.</div>';
     }
   }
-  loadBoard();
-  setInterval(loadBoard, 60000);
+  let boardWait = 900000;
+  (async function boardLoop(){
+    await loadBoard();
+    setTimeout(boardLoop, boardWait);
+  })();
 
   /* ---------- Live price and trades: Kraken ---------- */
   const tape = $('tape');
@@ -833,23 +850,52 @@
     while (tape.children.length > 40) tape.removeChild(tape.lastChild);
     emitFromPrice(side === 'buy' ? '#3DDC97' : '#FF4D6D', big ? 26 : 8);
   }
+  /* The ladder's coins on Kraken: "BTC/USD", "ETH/USD", … (stablecoins and
+     coins Kraken does not list are left to CoinGecko). */
+  let krakenWs = null, ladderSubs = new Set(), drawQueued = false;
+  function ladderSymbols(){
+    return [...new Set(S.coins.filter(c => c.id !== 'zcash' && c._supply > 0 && isRival(c)).map(c => String(c.symbol || '').toUpperCase() + '/USD'))]
+      .filter(x => /^[A-Z0-9]{2,10}\/USD$/.test(x)).slice(0, 60);
+  }
+  function subscribeLadder(){
+    if (!krakenWs || krakenWs.readyState !== 1) return;
+    const want = ladderSymbols().filter(x => !ladderSubs.has(x));
+    if (!want.length) return;
+    want.forEach(x => ladderSubs.add(x));
+    krakenWs.send(JSON.stringify({method:'subscribe', params:{channel:'ticker', symbol:want}}));
+  }
+  function liveCoin(symbol, price){
+    if (!(price > 0)) return;
+    const sym = symbol.replace(/\/USD$/, '');
+    let hit = false;
+    S.coins.forEach(c => {
+      // Same ticker, same coin: a price far from CoinGecko's is another coin.
+      if (String(c.symbol || '').toUpperCase() === sym && c._supply > 0 && c._cg > 0 && Math.abs(price / c._cg - 1) < 0.3) { c.current_price = price; c.market_cap = price * c._supply; c._live = true; hit = true; }
+    });
+    if (hit && !drawQueued) { drawQueued = true; setTimeout(() => { drawQueued = false; render(); }, 250); }
+  }
   (function(){
     let wait = 1000;
     function go(){
       let ws; try { ws = new WebSocket('wss://ws.kraken.com/v2'); } catch (e) { return; }
       ws.onopen = () => {
         wait = 1000;
+        krakenWs = ws; ladderSubs = new Set();
         ws.send(JSON.stringify({method:'subscribe', params:{channel:'ticker', symbol:['ZEC/USD']}}));
         ws.send(JSON.stringify({method:'subscribe', params:{channel:'trade', symbol:['ZEC/USD'], snapshot:false}}));
+        subscribeLadder();
       };
       ws.onmessage = e => {
         try {
           const msg = JSON.parse(e.data);
-          if (msg.channel === 'ticker' && msg.data) msg.data.forEach(t => { krakenLive = true; showPrice(+t.last, +t.change_pct); });
+          if (msg.channel === 'ticker' && msg.data) msg.data.forEach(t => {
+            if (t.symbol && t.symbol !== 'ZEC/USD') return liveCoin(t.symbol, +t.last);
+            krakenLive = true; showPrice(+t.last, +t.change_pct);
+          });
           if (msg.channel === 'trade' && msg.type === 'update' && msg.data) msg.data.forEach(t => { krakenLive = true; addTrade(t.side, +t.qty, +t.price); showPrice(+t.price); });
         } catch (err) {}
       };
-      ws.onclose = () => { krakenLive = false; setTimeout(go, wait); wait = Math.min(wait * 2, 30000); };
+      ws.onclose = () => { krakenLive = false; if (krakenWs === ws) krakenWs = null; setTimeout(go, wait); wait = Math.min(wait * 2, 30000); };
       ws.onerror = () => ws.close();
     }
     go();
