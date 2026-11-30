@@ -703,6 +703,15 @@
     render();
   });
 
+  /* A long name (Hyperliquid, Bitcoin Cash) shrinks to fit its card instead
+     of being cut off with "…". */
+  function fitName(el){
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && size > 14) { size -= 1; el.style.fontSize = size + 'px'; }
+  }
+  addEventListener('resize', () => { const el = $('nextName'); if (el) fitName(el); });
+
   /* ---------- Render everything from the current state ---------- */
   function render(){
     if (S.price == null || !S.circ || !S.coins.length) return;
@@ -729,6 +738,7 @@
     if (next) {
       const flip = next.market_cap / S.circ, pct = Math.min(100, S.price / flip * 100), togo = (flip / S.price - 1) * 100;
       $('nextName').textContent = next.name;
+      fitName($('nextName'));
       $('nextLogo').src = safeImg(next.image);
       $('nextTogo').textContent = '+' + togo.toFixed(togo < 10 ? 2 : 1) + '%';
       $('nextPrice').textContent = fmtUSD(flip);
