@@ -1771,6 +1771,7 @@
     if(!TABS[t]) return;
     var changed = t !== tab;
     tab = t; document.body.dataset.tab = t;
+    set('cap_lasttab', t);
     if(push && changed){ try{ history.pushState({tab: t}, '', TABS[t]); }catch(e){} }
     ['market', 'watch', 'port'].forEach(function(s){ $(s).hidden = s !== t; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function(a){ if(a.classList.contains('logo')) return; if(a.dataset.go === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -1880,8 +1881,20 @@
   mark('filter', filter); if(filter === 'privacy') wait(3000).then(function(){ loadMore(); });
   $('mBox').hidden = mview === 'heat'; $('heatBox').hidden = mview !== 'heat';
   markSort(); refreshCharts(false);
-  go(tab, false);
   var m0 = location.search.match(/[?&]coin=([^&]+)/);
+  // opened from the home-screen icon: start on the page you chose (or the one you used last)
+  var inApp = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  var startOn = get('cap_start', 'last');
+  if(inApp && !m0){
+    var want = startOn === 'last' ? get('cap_lasttab', '') : startOn;
+    if(TABS[want] && want !== tab){ tab = want; try{ history.replaceState(null, '', TABS[want]); }catch(e){} }
+  }
+  mark('startOn', startOn);
+  $('startOn').addEventListener('click', function(e){
+    var v = e.target.dataset && e.target.dataset.v; if(!v) return;
+    startOn = v; set('cap_start', v); mark('startOn', v); toast(v === 'last' ? 'The app opens where you left off' : 'The app opens on ' + {market: 'Market', watch: 'Watchlist', port: 'Portfolio'}[v]);
+  });
+  go(tab, false);
   if(m0) pendingCoin = decodeURIComponent(m0[1]);
   joinLists();
   var snap = Promise.race([loadSnapshot(), wait(6000).then(function(){ needMap = true; })]);

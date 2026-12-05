@@ -189,6 +189,9 @@ tr.in, .pr.in{animation:rowIn .35s ease both; animation-delay:calc(var(--i,0) * 
 .foot b{color:var(--text); font-weight:600;}
 .foot a{color:var(--muted);}
 .foot .gl{color:var(--dim);}
+.startrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-top:14px; padding-top:14px; border-top:1px solid var(--line);}
+.startrow > span{color:var(--muted);}
+.startrow .seg{gap:14px; font-size:13px;}
 
 /* ---------- bottom bar (phones) ---------- */
 .bnav{display:none;}
