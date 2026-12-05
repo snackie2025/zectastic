@@ -137,6 +137,12 @@
     var d = Math.min(14, Math.max(cur === 'btc' ? 8 : 2, 3 - Math.floor(Math.log10(v))));
     return sign() + v.toFixed(d);
   }
+  // a price for the big hero numbers: currency sign and decimals smaller than the whole number
+  function bigNum(t){
+    var m = String(t).match(/^([^0-9\u2013]*)([0-9,]+)(\.[0-9]+)?$/);
+    if(!m) return esc(t);
+    return '<small>' + esc(m[1]) + '</small>' + esc(m[2]) + (m[3] ? '<small class="dec">' + esc(m[3]) + '</small>' : '');
+  }
   function fmtMoney(v){   // totals: no tiny decimals
     if(v == null || !isFinite(v)) return '–';
     if(cur === 'btc') return fmtBtc(v);
@@ -644,9 +650,9 @@
     if(asTiles){
       body.innerHTML = '';
       tl.innerHTML = view.map(function(c, i){
-        return '<div class="tile" data-id="' + esc(c.id) + '"><div class="t-head"><div class="coin">' + coinIcon(c, 22) + '<span class="n">' + esc(c.name) + '</span><span class="s">' + esc(c.symbol) + '</span></div>' + wbHtml(c) + '</div>' +
-          '<div class="t-price"></div><div class="t-sub"><span></span><span class="muted t-rg"></span><span class="muted t-rank">#' + (c.market_cap_rank || i + 1) + '</span></div>' +
-          '<div class="t-chart"><span class="sk ch" style="width:100%;height:40px"></span></div><div class="t-foot"><span>Market cap</span><span></span></div></div>';
+        return '<div class="tile' + (c.id === 'zcash' ? ' z' : '') + '" data-id="' + esc(c.id) + '"><div class="t-head"><span class="sy">' + esc(String(c.symbol).toUpperCase()) + '</span><span class="nm">' + esc(c.name) + '</span></div>' +
+          '<div class="t-price"></div><div class="t-sub"><span></span><span class="t-rg"></span><span class="t-rank">#' + (c.market_cap_rank || i + 1) + '</span></div>' +
+          '<div class="t-chart"></div><div class="t-foot"><span>Cap</span><span></span></div></div>';
       }).join('');
       view.forEach(function(c, i){
         var t = tl.children[i].children;
@@ -655,15 +661,15 @@
     }else{
       if(sec === 'watch') tl.innerHTML = '';
       body.innerHTML = view.map(function(c, i){
-        return '<tr data-id="' + esc(c.id) + '"' + (calm ? '' : allIn ? ' class="in" style="--i:' + Math.min(i, 14) + '"' : '') + '>' +
-          '<td class="w">' + wbHtml(c) + '</td><td class="rank">' + (c.market_cap_rank || '–') + '</td>' +
-          '<td class="l"><div class="coin">' + coinIcon(c) + '<span class="n">' + esc(c.name) + '</span><span class="s">' + esc(c.symbol) + '</span></div></td>' +
-          '<td></td><td></td><td></td><td></td><td><span class="sk ch"></span></td></tr>';
+        var cls = (c.id === 'zcash' ? 'z' : '') + (!calm && allIn ? ' in' : '');
+        return '<tr data-id="' + esc(c.id) + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + (!calm && allIn ? ' style="--i:' + Math.min(i, 14) + '"' : '') + '>' +
+          '<td class="l"><span class="sy">' + esc(String(c.symbol).toUpperCase()) + (watch.has(c.id) && sec === 'market' ? '<i class="wd" title="On your watchlist"></i>' : '') + '</span><span class="nm">' + esc(c.name) + '</span></td>' +
+          '<td class="px"></td><td class="ch"></td><td class="d"></td><td class="d"></td><td class="d sp"></td></tr>';
       }).join('');
       var trs = body.children;
       view.forEach(function(c, i){
         var td = trs[i].children;
-        mkRow(rows, c, {tr: trs[i], price: td[3], chg: td[4], cap: td[5], vol: td[6], chart: td[7], wide: false});
+        mkRow(rows, c, {tr: trs[i], price: td[1], chg: td[2], cap: td[3], vol: td[4], chart: td[5], wide: false});
       });
     }
     markSort();
@@ -696,7 +702,7 @@
       for(var id in rows){
         var r = rows[id]; if(!r.chart) continue;
         r.first = null; r.need = true;
-        if(blank) r.chart.innerHTML = r.wide ? '<span class="sk ch" style="width:100%;height:' + (r.h || 40) + 'px"></span>' : '<span class="sk ch"></span>';
+        if(blank) r.chart.innerHTML = '';
         if(io){ io.unobserve(r.chart); io.observe(r.chart); } else loadChart(r);
       }
     });
@@ -712,7 +718,7 @@
   /* ---------- movers ---------- */
   var mvKey = '';
   function drawMovers(force){
-    if(tab !== 'market' || !coins.length) return;
+    if(tab !== 'market' || !coins.length || $('movers').hidden) return;
     var list = coins.filter(isReal).map(function(c){ var r = R.market[c.id]; return {c: c, v: chgOf(c, r && r.first)}; }).filter(function(x){ return x.v != null && isFinite(x.v); });
     list.sort(function(a, b){ return b.v - a.v; });
     var up = list.slice(0, 3), down = list.slice(-3).reverse();
@@ -819,13 +825,20 @@
     if(!z){ card.hidden = true; return; }
     card.hidden = false;
     if(R.zec.zcash && R.zec.zcash.c === z) return;
-    if(!R.zec.zcash){ $('zcLogo').innerHTML = coinIcon(z, 40); }
     var old = R.zec.zcash;
     if(old){ old.c = z; return; }
     var r = {c: z, chart: $('zcChart'), wide: true, h: 96, first: null, need: true};
     R.zec = {zcash: r};
     r.chart._row = r; if(io) io.observe(r.chart); else loadChart(r);
   }
+  // shrink a big hero number until it fits the screen width
+  function fitBig(el){
+    if(!el) return;
+    el.style.fontSize = '';
+    var room = el.parentElement.clientWidth - (parseFloat(getComputedStyle(el.parentElement).paddingLeft) || 0) * 2;
+    if(el.scrollWidth > room && room > 0) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * room / el.scrollWidth * .97).toFixed(1) + 'px';
+  }
+  addEventListener('resize', function(){ fitBig($('zcPrice')); fitBig($('pTotal')); });
   function setT(id, html, isHtml){ if(zecT[id] === html) return; zecT[id] = html; var el = $(id); if(!el) return; if(isHtml) el.innerHTML = html; else el.textContent = html; }
   function updateZec(){
     var z = byId.zcash; if(!z) return;
@@ -833,8 +846,8 @@
     setT('gZec', fmtPrice(price(z))); setT('gZecChg', fmtPct(live24(z)), true);
     setT('gZecBtc', b && u ? (u / b).toFixed(5) : '\u2013');
     if(tab !== 'market') return;
-    setT('zcPrice', fmtPrice(price(z))); setT('zcChg', fmtPct(chgOf(z, r && r.first)), true); setT('zcRg', rgLabel(range));
-    setT('zcRank', z.market_cap_rank ? '#' + z.market_cap_rank : '\u2013'); setT('zcBtc', b && u ? '\u20BF' + (u / b).toFixed(5) : '\u2013');
+    var zp = zecT.zcPrice; setT('zcPrice', bigNum(fmtPrice(price(z))), true); if(zecT.zcPrice !== zp) fitBig($('zcPrice')); setT('zcChg', fmtPct(chgOf(z, r && r.first)), true); setT('zcRg', rgLabel(range));
+    setT('zcRank', z.market_cap_rank ? 'rank ' + z.market_cap_rank : '\u2013'); setT('zcBtc', b && u ? (u / b).toFixed(5) : '\u2013');
     setT('zcCap', fmtCap(cap(z))); setT('zcVol', fmtCap(toCur(z.total_volume)));
     var w = $('zcWatch'), on = watch.has('zcash');
     if(w.dataset.on !== String(on)){ w.dataset.on = String(on); w.className = 'wb' + (on ? ' on' : ''); w.textContent = on ? '\u25C8' : '+'; w.title = on ? 'Remove Zcash from watchlist' : 'Add Zcash to watchlist'; }
@@ -852,11 +865,7 @@
         var r = rows[id], c = r.c, p = price(c), t = fmtPrice(p);
         var old = stale && !liveOf(c);
         if(old !== r.old){ r.price.classList.toggle('old', old); r.old = old; }
-        if(t !== r.pt){
-          r.price.textContent = t;
-          if(!calm && r.pt && r.pv != null && p != null && p !== r.pv && r.price.animate) r.price.animate([{color: p > r.pv ? '#3DDC97' : '#FF4D6D'}, {color: '#F2F2EF'}], {duration: 900});
-          r.pt = t;
-        }
+        if(t !== r.pt){ r.price.textContent = t; r.pt = t; }
         r.pv = p;
         t = fmtCap(cap(c)); if(t !== r.ct){ r.cap.textContent = t; r.ct = t; }
         if(r.vol){ t = fmtCap(toCur(c.total_volume)); if(t !== r.vt){ r.vol.textContent = t; r.vt = t; } }
@@ -880,17 +889,20 @@
     var allIn = fresh, oneIn = freshId; fresh = false; freshId = null;
     var body = $('pRows');
     body.innerHTML = view.map(function(c, i){
-      var cst = P.cost[c.id];
-      return '<tr' + (calm ? '' : allIn ? ' class="in" style="--i:' + Math.min(i, 12) + '"' : c.id === oneIn ? ' class="in"' : '') + '>' +
-        '<td class="w"><button type="button" class="wb" data-rm="' + esc(c.id) + '" title="Remove from portfolio" aria-label="Remove ' + esc(c.name) + ' from portfolio">×</button></td>' +
-        '<td class="l"><div class="coin" data-open="' + esc(c.custom ? '' : c.id) + '" style="cursor:' + (c.custom ? 'default' : 'pointer') + '">' + coinIcon(c) + '<span class="n">' + esc(c.name) + '</span><span class="s">' + esc(c.stock ? 'stock' : c.symbol) + '</span></div></td>' +
-        '<td></td><td></td><td>' + (hide ? '<span class="muted">' + DOTS + '</span>' : '<input class="amt" data-a="' + esc(c.id) + '" value="' + fmtAmt(P.hold[c.id]) + '" inputmode="decimal" aria-label="Amount of ' + esc(c.name) + '">') + '</td>' +
-        '<td>' + (hide ? '<span class="muted">' + DOTS + '</span>' : '<input class="cost" data-c="' + esc(c.id) + '" value="' + (cst ? esc(fmtPlain(toCur(cst))) : '') + '" placeholder="add" inputmode="decimal" aria-label="Average buy price of ' + esc(c.name) + ' in ' + cur.toUpperCase() + '">') + '</td>' +
-        '<td class="pl"></td><td></td></tr>';
+      var cst = P.cost[c.id], sym = c.stock ? c.name : String(c.symbol || '').toUpperCase();
+      return '<div class="pr' + (c.id === 'zcash' ? ' z' : '') + (calm ? '' : allIn || c.id === oneIn ? ' in' : '') + '" style="--i:' + Math.min(i, 12) + '" data-pid="' + esc(c.id) + '">' +
+        '<button type="button" class="pr-main" aria-expanded="false"><span class="l"><span class="sy">' + esc(sym) + '</span><span class="nm"></span></span><span class="r"><span class="val"></span><span class="pl"></span></span></button>' +
+        '<div class="pr-edit" hidden>' + (hide ? '<span class="muted">Show your amounts to edit.</span>' :
+          '<label>Amount<input class="amt" data-a="' + esc(c.id) + '" value="' + fmtAmt(P.hold[c.id]) + '" inputmode="decimal"></label>' +
+          '<label>Avg buy ' + cur.toUpperCase() + '<input class="cost" data-c="' + esc(c.id) + '" value="' + (cst ? esc(fmtPlain(toCur(cst))) : '') + '" placeholder="optional" inputmode="decimal"></label>' +
+          (c.custom ? '' : '<button type="button" class="link" data-open="' + esc(c.id) + '">Chart</button>') +
+          '<button type="button" class="link rm" data-rm="' + esc(c.id) + '">Remove</button>') + '</div></div>';
     }).join('');
     R.port = {};
-    var trs = body.children;
-    view.forEach(function(c, i){ var td = trs[i].children; R.port[c.id] = {c: c, tr: trs[i], price: td[2], chg: td[3], pl: td[6], val: td[7], pt: '', gt: '', lt: '', vt: '', pv: null}; });
+    Array.prototype.forEach.call(body.children, function(el, i){
+      var c = view[i];
+      R.port[c.id] = {c: c, tr: el, nm: el.querySelector('.nm'), val: el.querySelector('.val'), pl: el.querySelector('.pl'), nt: '', lt: '', vt: ''};
+    });
   }
   function fmtPlain(v){
     if(v == null || !isFinite(v)) return '';
@@ -902,30 +914,18 @@
     pOrder.forEach(function(c){ var q = price(c); if(q != null) tot += q * (P.hold[c.id] || 0); });
     pOrder.forEach(function(c){
       var r = R.port[c.id]; if(!r) return;
-      var p = price(c), t = fmtPrice(p);
-      if(t !== r.pt){
-        r.price.textContent = t;
-        if(!calm && r.pt && r.pv != null && p != null && p !== r.pv && r.price.animate) r.price.animate([{color: p > r.pv ? '#3DDC97' : '#FF4D6D'}, {color: '#F2F2EF'}], {duration: 900});
-        r.pt = t;
-      }
-      r.pv = p;
-      var old = (c.custom ? Date.now() - customAt > 5 * MIN : topIds[c.id] ? stale : Date.now() - moreAt > 12 * MIN) && !liveOf(c);
-      if(old !== r.old){ r.price.classList.toggle('old', old); r.old = old; }
-      t = fmtPct(chgOf(c, null)); if(t !== r.gt){ r.chg.innerHTML = t; r.gt = t; }
-      var amt = P.hold[c.id] || 0, val = p == null ? null : p * amt;
-      var sh = !hide && val != null && tot > 0 ? val / tot * 100 : null;
-      var shT = sh == null ? '' : (sh >= 10 || sh === 0 ? sh.toFixed(0) : sh.toFixed(1)) + '%';
-      t = hide ? DOTS : fmtMoney(val) + '|' + shT;
-      if(t !== r.vt){
-        r.val.innerHTML = hide ? DOTS : esc(fmtMoney(val)) + (shT ? '<span class="shr">' + shT + '</span>' : '');
-        r.tr.style.setProperty('--shr', sh == null ? '0%' : sh.toFixed(1) + '%');
-        r.vt = t;
-      }
-      var cst = P.cost[c.id], u = usd(c), pl = '';
+      var p = price(c), amt = P.hold[c.id] || 0, val = p == null ? null : p * amt;
+      var nt = c.stock ? 'stock' : c.name;
+      nt += ' \u00B7 ' + (hide ? DOTS : fmtAmt(amt) + ' \u00D7 ' + fmtPrice(p));
+      if(nt !== r.nt){ r.nm.textContent = nt; r.nt = nt; }
+      var sh = val != null && tot > 0 ? val / tot * 100 : 0;
+      var vt = hide ? DOTS : fmtMoney(val);
+      if(vt !== r.vt){ r.val.textContent = vt; r.vt = vt; r.tr.style.setProperty('--shr', sh.toFixed(1) + '%'); }
+      var cst = P.cost[c.id], u = usd(c), pl;
       if(cst && u != null){
         var gain = (u - cst) * amt, gp = (u / cst - 1) * 100;
-        pl = '<span class="' + (gain >= 0 ? 'up' : 'down') + '">' + (hide ? '' : (gain >= 0 ? '+' : '−') + esc(fmtMoney(Math.abs(toCur(gain)))) + ' ') + pctTxt(gp, 1) + '</span>';
-      }else pl = '<span class="muted">–</span>';
+        pl = '<span class="' + (gain >= 0 ? 'up' : 'down') + '">' + pctTxt(gp, 1) + (hide ? '' : ' \u00B7 ' + (gain >= 0 ? '+' : '\u2212') + esc(fmtMoney(Math.abs(toCur(gain))))) + '</span>';
+      }else{ var x = chgOf(c, null); pl = x == null ? '' : '<span class="' + (x >= 0 ? 'up' : 'down') + '">' + pctTxt(x, 1) + '</span> <span class="muted">' + rgLabel(range) + '</span>'; }
       if(pl !== r.lt){ r.pl.innerHTML = pl; r.lt = pl; }
     });
     totals();
@@ -936,12 +936,12 @@
   function setTotal(t, v){
     var el = $('pTotal'), from = totNum;
     totNum = v;
-    if(tw){ if(v == null){ cancelAnimationFrame(tw.id); tw = null; el.textContent = t; } else{ tw.to = v; tw.text = t; } return; }
-    if(!glide || calm || from == null || v == null || from === v){ el.textContent = t; return; }
+    if(tw){ if(v == null){ cancelAnimationFrame(tw.id); tw = null; el.innerHTML = bigNum(t); fitBig(el); } else{ tw.to = v; tw.text = t; } return; }
+    if(!glide || calm || from == null || v == null || from === v){ el.innerHTML = bigNum(t); fitBig(el); return; }
     tw = {from: from, to: v, text: t, t0: performance.now(), id: 0};
     (function step(now){
       var k = Math.min(1, Math.max(0, (now - tw.t0) / 450)), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k < 1 ? fmtMoney(tw.from + (tw.to - tw.from) * e) : tw.text;
+      el.innerHTML = bigNum(k < 1 ? fmtMoney(tw.from + (tw.to - tw.from) * e) : tw.text); fitBig(el);
       if(k < 1) tw.id = requestAnimationFrame(step); else tw = null;
     })(tw.t0);
   }
@@ -980,26 +980,23 @@
     var ak = (hide ? 'H' : '') + pOrder.map(function(c){ var p = price(c); return c.id + ':' + (p == null ? 0 : Math.round(p * (P.hold[c.id] || 0) / (tot || 1) * 200)); }).join(',');
     if(ak !== allocKey){ allocKey = ak; drawAlloc(tot); }
   }
-  var COLORS = ['#FF5A1F', '#3DDC97', '#FFB089', '#8B5CF6', '#4EA8FF', '#FF4D6D', '#5C5F66'];
+  var COLORS = ['#F4B728', '#FFFFFF', '#A3A3A3', '#6B6B6B', '#454545', '#2E2E2E'];
   function drawAlloc(tot){
     var box = $('pAlloc');
-    if(!pOrder.length || !(tot > 0)){ box.innerHTML = '<span class="muted" style="font-family:var(--mono);font-size:12px;">Add a holding to see how your portfolio is split.</span>'; return; }
+    if(!pOrder.length || !(tot > 0) || hide){ box.innerHTML = ''; return; }
     var parts = pOrder.map(function(c){ var p = price(c); return {c: c, v: p == null ? 0 : p * (P.hold[c.id] || 0)}; }).filter(function(x){ return x.v > 0; });
     parts.sort(function(a, b){ return b.v - a.v; });
-    if(parts.length > 6){ var rest = parts.slice(5).reduce(function(s, x){ return s + x.v; }, 0); parts = parts.slice(0, 5).concat([{c: {name: 'Other', symbol: 'other'}, v: rest}]); }
-    var R0 = 54, C = 2 * Math.PI * R0, off = 0;
-    var rings = parts.map(function(x, i){
-      var f = x.v / tot, len = Math.max(0, f * C - (parts.length > 1 ? 2 : 0));
-      var s = '<circle r="' + R0 + '" cx="66" cy="66" fill="none" stroke="' + COLORS[i % COLORS.length] + '" stroke-width="16" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 66 66)"/>';
-      off += f * C; return s;
-    }).join('');
-    box.innerHTML = '<svg viewBox="0 0 132 132" aria-hidden="true">' + rings + '<text x="66" y="62" text-anchor="middle" fill="#9C9EA3" font-family="DM Mono" font-size="9" letter-spacing="1">COINS</text><text x="66" y="80" text-anchor="middle" fill="#F2F2EF" font-family="Archivo" font-weight="900" font-size="20">' + pOrder.length + '</text></svg>' +
-      '<ul>' + parts.map(function(x, i){ return '<li><i style="background:' + COLORS[i % COLORS.length] + '"></i><span>' + esc(x.c.name) + '</span><b>' + (x.v / tot * 100).toFixed(x.v / tot >= .1 ? 0 : 1) + '%</b></li>'; }).join('') + '</ul>';
+    if(parts.length > 6){ var rest = parts.slice(5).reduce(function(s2, x){ return s2 + x.v; }, 0); parts = parts.slice(0, 5).concat([{c: {name: 'Other', symbol: 'other'}, v: rest}]); }
+    var zi = 1;
+    var col = function(x){ return x.c.id === 'zcash' ? COLORS[0] : COLORS[Math.min(zi++, COLORS.length - 1)]; };
+    var cs = parts.map(col);
+    box.innerHTML = '<div class="a-bar">' + parts.map(function(x, i){ return '<i style="width:' + (x.v / tot * 100).toFixed(2) + '%;background:' + cs[i] + '"></i>'; }).join('') + '</div>' +
+      '<div class="a-leg">' + parts.map(function(x, i){ var s3 = x.c.stock ? x.c.name : String(x.c.symbol || x.c.name).toUpperCase(); return '<span><i style="background:' + cs[i] + '"></i>' + esc(s3) + ' ' + (x.v / tot * 100).toFixed(x.v / tot >= .1 ? 0 : 1) + '%</span>'; }).join('') + '</div>';
   }
   function drawHist(){
     var box = $('pHist'), hs = P.hist;
     if(hide){ box.innerHTML = '<span class="muted">' + DOTS + '</span>'; return; }
-    if(hs.length < 2){ box.innerHTML = '<span class="muted">◈ Your value history builds up day by day while you use Captastic. It is stored only in this browser.</span>'; return; }
+    if(hs.length < 2){ box.innerHTML = '<span class="muted">Your value history starts today. It is kept only on this device.</span>'; return; }
     var q = quote() || 1, vals = hs.map(function(x){ return x[1] / q; });
     vals.ts = hs.map(function(x){ return x[0]; });
     box.innerHTML = spark(vals, true, 70).replace('<svg ', '<svg data-money="1" ');
@@ -1066,7 +1063,7 @@
   });
 
   /* ---------- hide amounts ---------- */
-  function showHide(){ $('pTotal').setAttribute('aria-pressed', hide ? 'true' : 'false'); $('pHint').textContent = hide ? '· tap to show' : '· tap to hide'; }
+  function showHide(){ $('pTotal').setAttribute('aria-pressed', hide ? 'true' : 'false'); $('pHint').textContent = hide ? 'tap to show' : 'tap to hide'; }
   $('pTotal').addEventListener('click', function(){ hide = !hide; set('cap_hide', hide ? '1' : '0'); showHide(); orderKey.port = null; allocKey = ''; drawHist(); rebuild(); });
 
   /* ---------- search (shared by the search window and the add box) ---------- */
@@ -1198,9 +1195,11 @@
   });
   $('pRows').addEventListener('keydown', function(e){ if(e.key === 'Enter' && e.target.dataset && (e.target.dataset.a || e.target.dataset.c)) e.target.blur(); });
   $('pRows').addEventListener('click', function(e){
+    var mainB = e.target.closest('.pr-main');
+    if(mainB){ var ed = mainB.nextElementSibling, open = ed.hidden; Array.prototype.forEach.call(document.querySelectorAll('.pr-edit'), function(x){ x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); }); ed.hidden = !open; mainB.setAttribute('aria-expanded', String(open)); if(open){ var f = ed.querySelector('input'); if(f) f.focus(); } return; }
     var r = e.target.closest('[data-rm]');
     if(r){
-      var gone = r.dataset.rm, tr = r.closest('tr');
+      var gone = r.dataset.rm, tr = r.closest('.pr');
       var remove = function(){
         delete P.hold[gone]; delete P.cost[gone]; savePorts();
         if(custom[gone] && !heldAny(gone)){ delete custom[gone]; saveCustom(); joinLists(); }
@@ -1434,11 +1433,11 @@
   }
   function sRow(c, i){
     var p = price(c), ch = live24(c), on = watch.has(c.id);
-    return '<div class="s-row' + (i === sSel ? ' on' : '') + '" data-id="' + esc(c.id) + '" data-i="' + i + '">' + coinIcon(c, 28) +
+    return '<div class="s-row' + (i === sSel ? ' on' : '') + (c.id === 'zcash' ? ' z' : '') + '" data-id="' + esc(c.id) + '" data-i="' + i + '"><span class="sy">' + esc(String(c.symbol).toUpperCase()) + '</span>' +
       '<div class="nm">' + esc(c.name) + '<span>' + esc(c.symbol) + (c.market_cap_rank ? ' · #' + c.market_cap_rank : '') + '</span></div>' +
       '<div class="px">' + esc(fmtPrice(p)) + '<small>' + fmtPct(ch) + '</small></div>' +
-      '<div class="s-acts"><button type="button" data-sw="' + esc(c.id) + '" class="' + (on ? 'on' : '') + '" title="' + (on ? 'Remove from watchlist' : 'Add to watchlist') + '" aria-label="' + (on ? 'Remove from watchlist' : 'Add to watchlist') + '">' + (on ? '◈' : '+') + '</button>' +
-      '<button type="button" data-sp="' + esc(c.id) + '" title="Add to portfolio" aria-label="Add to portfolio">◔</button></div></div>';
+      '<div class="s-acts"><button type="button" data-sw="' + esc(c.id) + '" class="' + (on ? 'on' : '') + '" title="' + (on ? 'Remove from watchlist' : 'Add to watchlist') + '" aria-label="' + (on ? 'Remove from watchlist' : 'Add to watchlist') + '">' + (on ? 'Watching' : 'Watch') + '</button>' +
+      '<button type="button" data-sp="' + esc(c.id) + '" title="Add to portfolio" aria-label="Add to portfolio">Add</button></div></div>';
   }
   function drawSearch(){
     var box = $('sList'); if(!box) return;
@@ -1458,7 +1457,7 @@
   function paintSel(){
     Array.prototype.forEach.call(document.querySelectorAll('#sList .s-row'), function(r){ var on = +r.dataset.i === sSel; r.classList.toggle('on', on); if(on) r.scrollIntoView({block: 'nearest'}); });
   }
-  function wTxt(on){ return '<span class="ic">' + (on ? '\u25C8' : '+') + '</span><span class="tx">' + (on ? 'Watching' : 'Watch') + '</span>'; }
+  function wTxt(on){ return on ? 'Watching' : 'Watch'; }
   function startAdd(id){
     go('port', true);
     var c = byId[id]; if(!c) return;
@@ -1482,7 +1481,7 @@
     openOv('coin', '<div class="panel">' +
       '<div class="cp-head">' + coinIcon(c, 40) + '<div><div class="cp-name">' + esc(c.name) + '<span>' + esc(String(c.symbol).toUpperCase()) + '</span></div></div>' +
         (c.market_cap_rank ? '<span class="cp-rank">Rank #' + c.market_cap_rank + '</span>' : '') +
-        '<div class="cp-acts"><button type="button" class="btn ghost" id="cpW" aria-label="Watch">' + wTxt(on) + '</button><button type="button" class="btn" id="cpP" aria-label="Add to portfolio"><span class="ic">\u25D4</span><span class="tx">Add to portfolio</span></button><button type="button" class="close-x" id="cpX" aria-label="Close">✕</button></div></div>' +
+        '<div class="cp-acts"><button type="button" class="btn ghost" id="cpW" aria-label="Watch">' + wTxt(on) + '</button><button type="button" class="btn" id="cpP" aria-label="Add to portfolio">Add</button><button type="button" class="close-x" id="cpX" aria-label="Close">✕</button></div></div>' +
       '<div class="cp-body"><div style="min-width:0">' +
         '<div class="cp-price" id="cpPrice">' + esc(fmtPrice(price(c))) + '</div><div class="cp-chg" id="cpChg"></div>' +
         '<div class="cp-tools"><div class="seg" id="cpRange">' + Object.keys(CRANGE).map(function(k){ return '<button data-v="' + k + '" class="' + (k === rg ? 'on' : '') + '">' + (k === 'all' ? 'All' : k) + '</button>'; }).join('') + '</div><div class="ohlc" id="cpOhlc"></div></div>' +
@@ -1635,7 +1634,7 @@
       g.fillStyle = '#6E7177'; g.fillText(lbl, (k + .5) * bw, H - padB / 2);
     }
     g.textAlign = 'left';
-    var upC = '#3DDC97', dnC = '#FF4D6D';
+    var upC = '#3DDB8A', dnC = '#FF5A5A';
     if(my.line){
       var first = d[0].c, lastV = d[n - 1].c, col = lastV >= first ? upC : dnC;
       var grd = g.createLinearGradient(0, top, 0, top + ph); grd.addColorStop(0, lastV >= first ? 'rgba(61,220,151,.25)' : 'rgba(255,77,109,.25)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1709,9 +1708,9 @@
      NAVIGATION AND CONTROLS
      ===================================================================== */
   var TITLES = {
-    market: ['\u25C8 Live market \u00B7 no account, no tracking', 'Track the market. Not you.', 'Captastic \u00B7 Private crypto market tracker'],
-    watch: ['\u25C8 Watchlist \u00B7 saved only on this device', 'Your coins. Your business.', 'Captastic \u00B7 Private watchlist'],
-    port: ['\u25C8 Portfolio \u00B7 never leaves this browser', 'Your money. Your eyes only.', 'Captastic \u00B7 Private portfolio']
+    market: ['Market', 'Track the market. Not you.', 'Captastic \u00B7 Private crypto market tracker'],
+    watch: ['WATCHLIST', 'Your coins. Your business.', 'Captastic \u00B7 Private watchlist'],
+    port: ['Portfolio', 'Your money. Your eyes only.', 'Captastic \u00B7 Private portfolio']
   };
   function go(t, push){
     if(!TABS[t]) return;
@@ -1797,7 +1796,7 @@
     if((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)){ e.preventDefault(); if(ovKind === 'search') closeOv(); else openSearch(); return; }
     if(e.key === '/' && !typing && !ovKind){ e.preventDefault(); openSearch(); }
   });
-  if(!/Mac|iPhone|iPad/.test(navigator.platform || '')){ var kb = document.querySelector('.search-btn kbd'); if(kb) kb.textContent = 'Ctrl K'; }
+  if(!/Mac|iPhone|iPad/.test(navigator.platform || '')){ var kb = document.querySelector('.tbtn kbd'); if(kb) kb.textContent = 'Ctrl K'; }
   addEventListener('popstate', function(){
     var t = Object.keys(TABS).filter(function(k){ return TABS[k] === location.pathname.replace(/\.html$/, ''); })[0] || tab;
     var m = location.search.match(/[?&]coin=([^&]+)/);

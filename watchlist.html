@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Captastic · Private watchlist</title>
 <meta name="description" content="A live crypto watchlist that is saved only on your own device. No account, no cookies, no tracking.">
-<meta name="theme-color" content="#050608">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -17,96 +17,65 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/captastic-touch-v2.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/captastic-icon-v2-192.png">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/dm-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/captastic.css?v=3.1">
-<script src="/captastic.js?v=3.1" defer></script>
+<link rel="preload" href="/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/captastic.css?v=4.0">
+<script src="/captastic.js?v=4.0" defer></script>
 </head>
 <body data-tab="watch">
 
-<header class="top-bar">
-  <div class="nav">
-    <a class="logo" href="/captastic" data-go="market"><span class="z">C</span> Captastic</a>
-    <nav class="tabs" aria-label="Sections">
-      <a href="/captastic" data-go="market">Market</a>
-      <a href="/watchlist" data-go="watch">Watchlist</a>
-      <a href="/portfolio" data-go="port">Portfolio</a>
-    </nav>
-    <div class="nav-end">
-      <button type="button" class="search-btn" id="openSearch" aria-label="Search coins"><span>⌕</span><span class="lbl">Search coins</span><kbd>⌘K</kbd></button>
-      <div class="live-tag" id="status" title="Live prices"><span class="live-dot"></span><span class="lt" id="statusText">Connecting</span></div>
-      <button type="button" class="icon-btn" id="openPrivacy" aria-label="How Captastic protects your privacy" title="Privacy">◈</button>
-      <a class="home-link" href="/">Zectastic</a>
-    </div>
+<header class="top">
+  <a class="logo" href="/captastic" data-go="market">CAPTASTIC</a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="/captastic" data-go="market">Market</a>
+    <a href="/watchlist" data-go="watch">Watchlist</a>
+    <a href="/portfolio" data-go="port">Portfolio</a>
+  </nav>
+  <div class="top-end">
+    <button type="button" class="tbtn" id="openSearch">Search<kbd>⌘K</kbd></button>
+    <div class="seg cur" id="cur" role="group" aria-label="Currency"><button data-v="usd">USD</button><button data-v="eur">EUR</button><button data-v="btc">BTC</button></div>
+    <span class="live" id="status" title="Live prices"><i></i><span id="statusText">Connecting</span></span>
   </div>
 </header>
 
-<div class="gbar" id="gbar"><div class="wrap">
-  <button type="button" class="g-zec" data-act="zec">ZEC<b id="gZec">–</b> <span id="gZecChg"></span></button>
-  <span>ZEC/BTC<b id="gZecBtc">–</b></span>
-  <span>Market cap<b id="gCap">–</b> <span id="gCapChg"></span></span>
-  <span>24h volume<b id="gVol">–</b></span>
-  <span>BTC dominance<b id="gBtc">–</b></span>
-  <span>ETH dominance<b id="gEth">–</b></span>
-  <span>Coins tracked<b id="gN">–</b></span>
-  <button type="button" class="privacy-chip" id="gPriv">◈ No account · no tracking</button>
-</div></div>
+<main id="main">
+  <!-- hero: Zcash on the market tab, your total on the portfolio tab, a title on the watchlist -->
+  <section class="hero" id="zecCard" data-id="zcash" hidden>
+    <div class="h-lab"><b>ZEC</b><span>Zcash · <span id="zcRank">–</span> · <span id="zcRg">24h</span></span></div>
+    <div class="h-big" id="zcPrice">–</div>
+    <div class="h-sub"><span id="zcChg"></span><span>₿<span id="zcBtc">–</span></span><span>cap <span id="zcCap">–</span></span><span class="h-vol">vol <span id="zcVol">–</span></span></div>
+    <div class="h-chart" id="zcChart"></div>
+    <span id="zcLogo" hidden></span><button type="button" id="zcWatch" data-w="zcash" hidden></button>
+  </section>
 
-<main class="wrap" id="main">
-  <div class="head">
-    <div>
-      <div class="eyebrow" id="eyebrow">◈ Market</div>
-      <h1 id="title">The market. No noise.</h1>
-    </div>
-    <div class="controls">
-      <div class="seg" id="cur" role="group" aria-label="Currency"><button data-v="usd">USD</button><button data-v="eur">EUR</button><button data-v="btc">BTC</button></div>
-      <div class="seg" id="range" role="group" aria-label="Period"><button data-v="24h">24h</button><button data-v="7d">7d</button><button data-v="30d">30d</button><button data-v="1y">1y</button><button data-v="all">All</button></div>
-      <div class="seg" id="mview" role="group" aria-label="Market view"><button data-v="list">List</button><button data-v="heat">Heatmap</button></div>
-      <div class="seg" id="layout" role="group" aria-label="Watchlist layout"><button data-v="list">List</button><button data-v="tiles">Tiles</button></div>
-      <div class="seg" id="filter" role="group" aria-label="Which coins"><button data-v="all">All</button><button data-v="real" title="Hide stablecoins, wrapped, staked and tokenised assets">No stablecoins</button><button data-v="privacy" title="Coins built for private payments">◈ Privacy coins</button></div>
-    </div>
+  <section class="hero small" id="wHero" hidden>
+    <div class="h-lab"><b id="eyebrow">Watchlist</b><span>saved only on this device</span></div>
+    <h1 id="title">Your coins. Your business.</h1>
+  </section>
+
+  <div class="bar" id="bar">
+    <div class="seg" id="filter" role="group" aria-label="Which coins"><button data-v="all">All</button><button data-v="real" title="Hide stablecoins, wrapped and staked tokens">Real</button><button data-v="privacy" title="Coins built for private payments">Privacy</button></div>
+    <div class="seg" id="layout" role="group" aria-label="Layout"><button data-v="list">Rows</button><button data-v="tiles">Tiles</button></div>
+    <div class="seg" id="mview" role="group" aria-label="View"><button data-v="list">Rows</button><button data-v="heat">Map</button></div>
+    <div class="seg rg" id="range" role="group" aria-label="Period"><button data-v="24h">24h</button><button data-v="7d">7d</button><button data-v="30d">30d</button><button data-v="1y">1y</button><button data-v="all">All</button></div>
   </div>
 
   <!-- MARKET -->
   <section id="market">
-    <article class="zec-card" id="zecCard" data-id="zcash" hidden>
-      <div class="zc-top">
-        <div class="zc-id"><span class="zc-logo" id="zcLogo"></span><div><div class="zc-name">Zcash <span>ZEC</span></div><div class="zc-tag">◈ Private by design · shielded payments</div></div></div>
-        <div class="zc-acts"><button type="button" class="wb" id="zcWatch" data-w="zcash" aria-label="Watch Zcash">+</button></div>
-      </div>
-      <div class="zc-main">
-        <div class="zc-left">
-          <div class="zc-price" id="zcPrice">–</div>
-          <div class="zc-chg"><span id="zcChg"></span> <span class="muted" id="zcRg">7d</span></div>
-          <dl class="zc-stats">
-            <div><dt>Rank</dt><dd id="zcRank">–</dd></div>
-            <div><dt>ZEC/BTC</dt><dd id="zcBtc">–</dd></div>
-            <div><dt>Market cap</dt><dd id="zcCap">–</dd></div>
-            <div><dt>Volume 24h</dt><dd id="zcVol">–</dd></div>
-          </dl>
-        </div>
-        <div class="zc-chart" id="zcChart"><span class="sk ch" style="width:100%;height:60px"></span></div>
-      </div>
-      <div class="zc-foot"><span>Zectastic is built around Zcash: money that keeps your business your own.</span><span class="zc-links"><a href="/learn">Learn Zcash</a> · <a href="/zecmap">Live ZEC map</a> · <button type="button" class="link" data-act="zec">Open chart →</button></span></div>
-    </article>
-
-    <div class="movers" id="movers">
-      <div class="mv-box"><div class="mv-title"><span>▲ Top gainers</span><span id="mvRg1">24h</span></div><div class="mv-list" id="mvUp"></div></div>
-      <div class="mv-box"><div class="mv-title"><span>▼ Top losers</span><span id="mvRg2">24h</span></div><div class="mv-list" id="mvDown"></div></div>
-    </div>
-    <div class="tablebox list" id="mBox"><div class="tscroll"><table>
-      <thead><tr><th class="w"></th><th data-sort="rank">#</th><th class="l" data-sort="name">Project</th><th data-sort="price">Price</th><th data-sort="chg" id="mChgHead">7d</th><th data-sort="cap">Market cap</th><th data-sort="vol">Volume 24h</th><th>Chart</th></tr></thead>
-      <tbody id="mRows"></tbody></table></div>
+    <div class="list" id="mBox"><table>
+      <thead><tr><th class="l" data-sort="rank">Coin</th><th data-sort="price">Price</th><th data-sort="chg" id="mChgHead">24h</th><th data-sort="cap" class="d">Market cap</th><th data-sort="vol" class="d">Volume</th><th class="d">Chart</th></tr></thead>
+      <tbody id="mRows"></tbody></table>
       <div class="msg" id="mMsg"></div>
     </div>
-    <div id="heatBox" hidden><div class="heat" id="heat"></div><div class="heat-legend"><span id="heatRg">24h</span><span>−</span><i></i><span>+</span></div></div>
+    <div id="heatBox" hidden><div class="heat" id="heat"></div></div>
     <div class="note" id="mNote"></div>
+    <div id="movers" hidden><div id="mvUp"></div><div id="mvDown"></div></div>
   </section>
 
   <!-- WATCHLIST -->
   <section id="watch" hidden>
-    <div class="tablebox list" id="wBox"><div class="tscroll"><table>
-      <thead><tr><th class="w"></th><th data-sort="rank">#</th><th class="l" data-sort="name">Project</th><th data-sort="price">Price</th><th data-sort="chg" id="wChgHead">7d</th><th data-sort="cap">Market cap</th><th data-sort="vol">Volume 24h</th><th>Chart</th></tr></thead>
-      <tbody id="wRows"></tbody></table></div>
+    <div class="list" id="wBox"><table>
+      <thead><tr><th class="l" data-sort="rank">Coin</th><th data-sort="price">Price</th><th data-sort="chg" id="wChgHead">24h</th><th data-sort="cap" class="d">Market cap</th><th data-sort="vol" class="d">Volume</th><th class="d">Chart</th></tr></thead>
+      <tbody id="wRows"></tbody></table>
       <div class="msg" id="wMsg"></div>
     </div>
     <div class="tiles" id="wTiles" hidden></div>
@@ -115,58 +84,49 @@
 
   <!-- PORTFOLIO -->
   <section id="port" hidden>
-    <div class="p-bar"><div class="p-tabs" id="pTabs" role="group" aria-label="Your portfolios"></div><div class="p-tools" id="pEdit"></div></div>
-    <div class="p-grid">
-      <div class="card">
-        <div class="p-label">Total value <span id="pHint">· tap to hide</span></div>
-        <div class="p-totrow"><button type="button" class="p-value" id="pTotal" aria-pressed="false" title="Hide or show your amounts">–</button><span class="p-btc" id="pBtc"></span></div>
-        <div class="p-sub"><span><span class="k" id="pRg">7d</span><span id="pChg"></span></span><span><span class="k">Profit / loss</span><span id="pPl">–</span></span></div>
-        <div class="p-hist" id="pHist"></div>
-        <form class="p-add" id="pForm" autocomplete="off">
-          <input class="field" id="pCoin" placeholder="Search coin, e.g. Zcash" aria-label="Project" autocomplete="off" spellcheck="false">
-          <input class="field" id="pAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount">
-          <input class="field" id="pCost" inputmode="decimal" placeholder="Buy price" aria-label="Buy price per coin, optional">
-          <button type="submit" class="btn">Add</button>
-          <div class="sugg" id="pSugg" hidden></div>
-        </form>
-      </div>
-      <div class="card">
-        <div class="p-label">Allocation</div>
-        <div class="alloc" id="pAlloc" style="margin-top:12px;"><span class="muted" style="font-family:var(--mono);font-size:12px;">Add a holding to see how your portfolio is split.</span></div>
-      </div>
+    <div class="hero">
+      <div class="h-lab"><b>TOTAL</b><span><span id="pHint">tap to hide</span></span></div>
+      <button type="button" class="h-big" id="pTotal" aria-pressed="false" title="Hide or show your amounts">–</button>
+      <div class="h-sub"><span id="pChg"></span><span id="pBtc"></span></div>
+      <div class="h-sub"><span class="k">Profit</span><span id="pPl">–</span></div>
+      <div class="h-chart" id="pHist"></div>
     </div>
-    <div class="tablebox plist"><div class="tscroll"><table>
-      <thead><tr><th class="w"></th><th class="l">Project</th><th>Price</th><th id="pChgHead">7d</th><th>Holdings</th><th>Avg buy</th><th>Profit / loss</th><th>Value</th></tr></thead>
-      <tbody id="pRows"></tbody></table></div>
-      <div class="msg" id="pMsgT"></div>
-    </div>
+    <div class="bar"><div class="p-tabs" id="pTabs" role="group" aria-label="Your portfolios"></div><div class="p-tools" id="pEdit"></div></div>
+    <div class="alloc" id="pAlloc"></div>
+    <div class="plist" id="pRows"></div>
+    <div class="msg" id="pMsgT"></div>
+    <form class="p-add" id="pForm" autocomplete="off">
+      <input class="field" id="pCoin" placeholder="Add a coin, e.g. Zcash" aria-label="Coin, contract address or $TICKER" autocomplete="off" spellcheck="false">
+      <input class="field" id="pAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount">
+      <input class="field" id="pCost" inputmode="decimal" placeholder="Buy price" aria-label="Buy price per coin, optional">
+      <button type="submit" class="go">Add</button>
+      <div class="sugg" id="pSugg" hidden></div>
+    </form>
+    <div class="p-msg" id="pMsg"></div>
     <div class="note" id="pNote"></div>
-    <div class="p-foot">
-      <span><span class="lock">◈</span> Your holdings are saved only in this browser. They are never sent anywhere.</span>
-      <span class="p-tools"><button type="button" id="pExp">Save backup</button> · <button type="button" id="pImp">Restore backup</button> · <button type="button" id="pCsvOut">Export CSV</button> · <button type="button" id="pCsvIn">Import CSV</button></span>
-    </div>
+    <div class="links p-tools"><button type="button" id="pExp">Save backup</button><button type="button" id="pImp">Restore</button><button type="button" id="pCsvOut">Export CSV</button><button type="button" id="pCsvIn">Import CSV</button></div>
     <div class="inline-form" id="pPass" hidden></div>
     <input type="file" id="pFile" accept="application/json,.json,text/csv,.csv" hidden>
-    <div class="p-msg" id="pMsg"></div>
-    <div class="tip-install" id="tip" hidden><span id="tipText"></span><button type="button" class="btn" id="tipGo" hidden>Install app</button><button type="button" id="tipX" aria-label="Hide this tip">×</button></div>
+    <div class="tip" id="tip" hidden><span id="tipText"></span><button type="button" class="go" id="tipGo" hidden>Install</button><button type="button" id="tipX" aria-label="Hide this tip">×</button></div>
   </section>
 
   <div class="note" id="stale"></div>
   <footer class="foot">
-    Live prices: <a href="https://www.binance.com" target="_blank" rel="noopener noreferrer">Binance</a> · Ranking, supply and logos: <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a><br>
-    Captastic is part of <a href="/">Zectastic</a>, built around Zcash. Privacy should be normal.<br>
-    © 2026 Captastic · <button type="button" class="link" id="footPriv" style="color:inherit;letter-spacing:inherit;text-transform:inherit;">Privacy</button>
+    <p><b>Track the market. Not you.</b> No account, no cookies. Nothing about you leaves this device. <button type="button" class="link" id="footPriv">How</button></p>
+    <p class="gl">Market <span id="gCap">–</span> <span id="gCapChg"></span> · BTC dominance <span id="gBtc">–</span><span hidden><span id="gVol"></span><span id="gEth"></span><span id="gN"></span><span id="gZec"></span><span id="gZecChg"></span><span id="gZecBtc"></span></span></p>
+    <p>Prices: <a href="https://www.binance.com" target="_blank" rel="noopener noreferrer">Binance</a> · <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a> · Part of <a href="/">Zectastic</a>, built around Zcash.</p>
+    <button type="button" id="gPriv" hidden></button><button type="button" id="openPrivacy" hidden></button>
   </footer>
 </main>
 
-<nav class="bottom-nav" aria-label="Sections">
-  <a href="/captastic" data-go="market"><span class="ic">▦</span>Market</a>
-  <a href="/watchlist" data-go="watch"><span class="ic">◈</span>Watchlist</a>
-  <a href="/portfolio" data-go="port"><span class="ic">◔</span>Portfolio</a>
-  <button type="button" id="openSearch2"><span class="ic">⌕</span>Search</button>
+<nav class="bnav" aria-label="Sections">
+  <a href="/captastic" data-go="market">Market</a>
+  <a href="/watchlist" data-go="watch">Watch</a>
+  <a href="/portfolio" data-go="port">Portfolio</a>
+  <button type="button" id="openSearch2">Search</button>
 </nav>
 
 <div id="ovRoot"></div>
-<noscript><p style="padding:24px;font-family:monospace">Captastic needs JavaScript to show live prices.</p></noscript>
+<noscript><p style="padding:24px">Captastic needs JavaScript to show live prices.</p></noscript>
 </body>
 </html>
