@@ -163,7 +163,7 @@
     var n = t === '' ? NaN : Number(t);
     return isFinite(n) && n > 0 ? n : null;
   }
-  function rgLabel(rg){ return rg === 'all' ? 'All time' : rg; }
+  function rgLabel(rg){ return rg === 'all' ? 'max' : rg; }
   function coinIcon(c, size){
     var u = img(c.image);
     return u ? '<img src="' + esc(u) + '" alt="" width="' + (size || 24) + '" height="' + (size || 24) + '" loading="lazy">'
