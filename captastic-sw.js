@@ -1,10 +1,9 @@
 /* Captastic offline helper. It keeps a copy of the app's own files (pages, script, style, fonts, icons)
    so Captastic opens instantly and still shows the last known prices without a connection.
    It never stores or sends anything about you, and it leaves the rest of the site alone. */
-var CACHE = 'captastic-v3';
+var CACHE = 'captastic-v4';
 var APP = ['/captastic', '/watchlist', '/portfolio', '/captastic.css', '/captastic.js', '/captastic-v2.webmanifest',
-  '/captastic-icon-v2-192.png', '/captastic-touch-v2.png', '/fonts/archivo.woff2', '/fonts/dm-mono-400.woff2', '/fonts/dm-mono-500.woff2',
-  '/fonts/hanken-grotesk-400.woff2', '/fonts/hanken-grotesk-500.woff2', '/fonts/hanken-grotesk-600.woff2', '/fonts/hanken-grotesk-700.woff2'];
+  '/captastic-icon-v2-192.png', '/captastic-touch-v2.png', '/fonts/archivo.woff2', '/fonts/inter-tight.woff2'];
 self.addEventListener('install', function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(APP).catch(function(){}); }).then(function(){ return self.skipWaiting(); }));
 });
