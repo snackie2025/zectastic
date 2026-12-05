@@ -1,1 +1,33 @@
+name: Captastic supply list
 
+on:
+  schedule:
+    - cron: '23 4 * * *'    # every day at 04:23 UTC
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: captastic-supply
+  cancel-in-progress: false
+
+jobs:
+  supply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build supply.json
+        run: node tools/captastic-supply.mjs
+      - name: Save it to the site
+        run: |
+          git add supply.json
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git config user.name "captastic-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Daily supply list"
+          git push
