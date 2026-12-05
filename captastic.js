@@ -4,7 +4,6 @@
    Kraken (tokenised stocks, one general request), DexScreener (only for tokens you add by address). */
 (function(){
   'use strict';
-  var CG = 'https://api.coingecko.com/api/v3';
   var REST = ['https://data-api.binance.vision/api/v3', 'https://api.binance.com/api/v3'];
   var WSB = ['wss://stream.binance.com:9443', 'wss://data-stream.binance.vision'];
   var MIN = 60000, DAY = 86400000;
@@ -84,16 +83,26 @@
 
   /* ---------- state ---------- */
   var coins = [], btc = null, pairs = {}, tk = {}, cache = {}, gen = 0, needMap = false;
-  var cgEur = null, EUR = {id: '~eur'}, eurFirst = null;
+  var EUR = {id: '~eur'}, eurFirst = null;
   var more = [], moreAt = 0, moreBusy = null, every = [], topIds = {}, byId = {};
-  var listAt = 0, savedPairs = null, fails = 0;
+  var listAt = 0, fails = 0;
   var glob = null;
 
   /* ---------- numbers ---------- */
-  function liveOf(c){ var s = pairs[c.id], x = s && tk[s]; return x && Date.now() - x.t < 3 * MIN ? x : null; }
+  // live price for one coin: Binance and Kraken, the middle of the two when both have it
+  function liveOf(c){
+    var s = pairs[c.id], b = s && tk[s], k = krPair[c.id], kx = k && ktk[k], now = Date.now();
+    if(b && now - b.t > 3 * MIN) b = null;
+    if(kx && now - kx.t > 5 * MIN) kx = null;
+    if(b && kx && Math.abs(b.c / kx.c - 1) < 0.03) return {c: (b.c + kx.c) / 2, o: b.o, v: (b.v || 0) + kx.v * kx.c, h: Math.max(b.h || 0, kx.h), l: Math.min(b.l || Infinity, kx.l || Infinity), t: b.t, both: true};
+    if(b) return b;
+    return kx ? {c: kx.c, o: 0, v: kx.v * kx.c, h: kx.h, l: kx.l, t: kx.t} : null;
+  }
+  function volUsd(c){ var x = liveOf(c); return x && x.v ? x.v : c.total_volume; }
+  function hl24(c){ var x = liveOf(c); return x && x.h && x.l && isFinite(x.l) ? {lo: x.l, hi: x.h} : {lo: c.low_24h, hi: c.high_24h}; }
   function usd(c){ var x = liveOf(c); return x ? x.c : c.current_price; }
   function btcUsd(){ return btc ? usd(btc) : null; }
-  function eurUsd(){ var x = tk.EURUSDT; if(x && Date.now() - x.t < 3 * MIN) return x.c; return cgEur || (x && x.c) || null; }
+  function eurUsd(){ var x = tk.EURUSDT; if(x && Date.now() - x.t < 3 * MIN) return x.c; var k = krEur && ktk[krEur]; if(k) return k.c; return (x && x.c) || null; }
   function quote(){ return cur === 'usd' ? 1 : cur === 'btc' ? btcUsd() : eurUsd(); }
   function toCur(v){ var q = quote(); return v == null || !q ? null : v / q; }
   function price(c){ return toCur(usd(c)); }
@@ -283,7 +292,7 @@
       if(c.custom) return;
       var s = String(c.symbol || '').toUpperCase() + 'USDT', x = tk[s];
       if(!x) return;
-      if(savedPairs && topIds[c.id] ? savedPairs[c.id] === s : (c.current_price && Math.abs(x.c / c.current_price - 1) < 0.15)) pairs[c.id] = s;
+      if(c.current_price && Math.abs(x.c / c.current_price - 1) < 0.2) pairs[c.id] = s;
     });
     if(tk.EURUSDT) pairs[EUR.id] = 'EURUSDT';
   }
@@ -301,7 +310,8 @@
       var d; try{ d = JSON.parse(msg); }catch(err){ return; }
       if(!Array.isArray(d)) return;
       var now = Date.now();
-      for(var i = 0; i < d.length; i++){ var x = d[i]; if(x.s && x.s.slice(-4) === 'USDT') tk[x.s] = {c: +x.c, o: +x.o, t: now, v: +x.q}; }
+      for(var i = 0; i < d.length; i++){ var x = d[i]; if(x.s && x.s.slice(-4) === 'USDT') tk[x.s] = {c: +x.c, o: +x.o, t: now, v: +x.q, h: +x.h, l: +x.l}; }
+      listAt = now;
       if(needMap && coins.length){ needMap = false; mapPairs(); refreshCharts(false); }
       dirty();
     }
@@ -312,138 +322,156 @@
   function retry(){ setTimeout(connect, wsDelay); wsDelay = Math.min(wsDelay * 2, 30000); }
   function status(on, text){ $('status').classList.toggle('on', on); $('statusText').textContent = text; }
 
-  /* ---------- data: CoinGecko (general lists only, cached in this browser) ---------- */
-  var cgChain = Promise.resolve();
-  function cgSlow(url){
-    function run(tries){
-      return fetch(url).then(function(r){
-        if(r.status === 429 && tries < 3) return wait(30000).then(function(){ return run(tries + 1); });
-        if(!r.ok) throw new Error(r.status);
-        return r.json();
-      });
-    }
-    var p = cgChain.then(function(){ return run(0); });
-    cgChain = p.catch(function(){}).then(function(){ return wait(2500); });
-    return p;
-  }
-  var LIST_KEY = 'cap_list', LIST_FRESH = 2 * MIN - 5000, LIST_MAX = 24 * 60 * MIN;
-  var KEEP = ['id', 'symbol', 'name', 'image', 'current_price', 'market_cap', 'market_cap_rank', 'circulating_supply', 'total_supply', 'max_supply',
-    'total_volume', 'high_24h', 'low_24h', 'ath', 'ath_date', 'atl', 'fully_diluted_valuation',
-    'price_change_percentage_24h_in_currency', 'price_change_percentage_7d_in_currency',
-    'price_change_percentage_30d_in_currency', 'price_change_percentage_1y_in_currency'];
-  function slim(x, withSpark){
+  /* ---------- data: our own supply list (zectastic.com/supply.json, refreshed once a day) ----------
+     Exchanges publish prices, not supply. A small daily job on our own site writes the circulating supply,
+     name and a few reference figures of the top 500 coins into supply.json. Visitors only ever load that file
+     from zectastic.com itself; market cap and rank are then calculated here, live, from exchange prices. */
+  var SUPPLY_KEY = 'cap_supply', MORE_FRESH = 5 * MIN, supplyAt = 0, all = [];
+  var KEEP = ['id', 'symbol', 'name', 'current_price', 'circulating_supply', 'total_supply', 'max_supply', 'total_volume',
+    'high_24h', 'low_24h', 'ath', 'ath_date', 'fully_diluted_valuation', 'price_change_percentage_24h_in_currency',
+    'price_change_percentage_7d_in_currency', 'price_change_percentage_30d_in_currency', 'price_change_percentage_1y_in_currency', 'sparkline_in_7d'];
+  function cleanCoin(x){
+    if(!x || typeof x.id !== 'string' || !x.symbol) return null;
     var o = {};
     KEEP.forEach(function(k){ if(x[k] != null) o[k] = x[k]; });
-    if(withSpark && x.sparkline_in_7d && Array.isArray(x.sparkline_in_7d.price)){
-      o.sparkline_in_7d = {price: x.sparkline_in_7d.price.map(function(v){ return +(+v).toPrecision(6); })};
-    }
+    o.market_cap = (+o.current_price || 0) * (+o.circulating_supply || 0);
     return o;
   }
   function readList(){
-    try{ var o = JSON.parse(get(LIST_KEY, 'null')); if(o && Array.isArray(o.d) && o.d.length && o.t && Date.now() - o.t < LIST_MAX) return o; }catch(e){}
+    try{ var o = JSON.parse(get(SUPPLY_KEY, 'null')); if(o && Array.isArray(o.d) && o.d.length && o.t) return o; }catch(e){}
     return null;
   }
-  function saveList(){
-    var p = {}; for(var id in pairs) if(id !== EUR.id) p[id] = pairs[id];
-    set(LIST_KEY, JSON.stringify({t: listAt, p: p, d: coins.map(function(c){ return slim(c, true); })}));
+  function saveList(o){ set(SUPPLY_KEY, JSON.stringify(o)); }
+  // rank by live market cap: live exchange price x our supply
+  function rerank(){
+    if(!all.length) return;
+    all.sort(function(a, b){ return (capUsd(b) || 0) - (capUsd(a) || 0); });
+    all.forEach(function(c, i){ c.market_cap_rank = i + 1; });
+    coins = all.slice(0, 100); more = all.slice(100);
+    btc = byId.bitcoin || all.filter(function(c){ return c.id === 'bitcoin'; })[0] || null;
+    var old = topIds;
+    joinLists();
+    var moved = false; coins.forEach(function(c){ if(!old[c.id]) moved = true; });
+    computeGlobal();
+    return moved;
   }
-  function applyList(d, t, p){
-    coins = d;
-    btc = d.filter(function(c){ return c.id === 'bitcoin'; })[0] || null;
-    listAt = t; savedPairs = p || null;
-    joinLists(); mapPairs();
+  function applyList(d, t){
+    all = d.map(cleanCoin).filter(Boolean);
+    supplyAt = t; moreAt = t; listAt = Math.max(listAt, Date.now() - 4 * MIN);
+    coins = all.slice(0, 100); more = all.slice(100);
+    joinLists(); mapPairs(); mapKraken();
+    rerank(); joinLists(); mapPairs(); mapKraken();
+    var el = $('gSup'); if(el) el.textContent = new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
     rebuild();
   }
-
-  // Ranks 101 to 500 come from the same kind of general list (two pages of 250), never from a request
-  // that names one coin, so the ranking service cannot tell what anyone searches, watches or holds.
-  var MORE_KEY = 'cap_more', MORE_FRESH = 5 * MIN;
   function joinLists(){
     topIds = {}; coins.forEach(function(c){ topIds[c.id] = 1; });
-    every = more.length ? coins.concat(more.filter(function(c){ return !topIds[c.id]; })) : coins.slice();
+    every = coins.concat(more);
     var extra = customCoins().concat(stockCoins());
     if(extra.length) every = every.concat(extra);
     byId = {}; every.forEach(function(c){ byId[c.id] = c; });
   }
-  function readMore(){
-    try{ var o = JSON.parse(get(MORE_KEY, 'null')); if(o && Array.isArray(o.d) && o.d.length && o.t && Date.now() - o.t < LIST_MAX) return o; }catch(e){}
-    return null;
-  }
-  function applyMore(d, t){ more = d; moreAt = t; joinLists(); mapPairs(); if(coins.length) rebuild(); }
-  function needMore(){
-    for(var i = 0; i < ports.list.length; i++) for(var id in ports.list[i].hold) if(!topIds[id] && id.indexOf('x:') && id.indexOf('s:')) return true;
-    var w = false; watch.forEach(function(id){ if(!topIds[id]) w = true; });
-    return w;
-  }
-  function loadMore(force){
-    if(moreBusy) return moreBusy;
-    var c = readMore();
-    if(c && c.t > moreAt) applyMore(c.d, c.t);
-    if(moreAt && Date.now() - moreAt < (force ? MORE_FRESH : 30 * MIN)) return Promise.resolve();
-    var page = function(n){
-      return fetch(CG + '/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=' + n + '&sparkline=false&price_change_percentage=24h,7d,30d,1y')
-        .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
-    };
-    moreBusy = page(1).then(function(a){
-      return wait(1200).then(function(){ return page(2); }).then(function(b){
-        var d = a.concat(b).filter(function(x){ return x && x.id; }).map(function(x){ return slim(x, false); });
-        if(d.length < 200) throw new Error('short');
-        var t = Date.now();
-        set(MORE_KEY, JSON.stringify({t: t, d: d}));
-        applyMore(d, t);
-      });
-    }).catch(function(){}).then(function(){ moreBusy = null; });
-    return moreBusy;
-  }
+  function readMore(){ return null; }
+  function needMore(){ return false; }
+  function loadMore(){ return Promise.resolve(); }
   function loadList(also){
     var c = readList();
-    if(c && Date.now() - c.t < LIST_FRESH) return Promise.resolve(also).then(function(){ if(c.t > listAt) applyList(c.d, c.t, c.p); return true; });
-    var f = fetch(CG + '/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=24h,7d,30d,1y')
-      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+    var fresh = c && Date.now() - c.at < 60 * MIN;
+    if(fresh) return Promise.resolve(also).then(function(){ if(c.t !== supplyAt || !all.length) applyList(c.d, c.t); return true; });
+    var f = fetch('/supply.json?h=' + Math.floor(Date.now() / 3600000), {cache: 'no-cache'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
     return Promise.all([f, also]).then(function(res){
-      var d = res[0];
-      if(!Array.isArray(d) || !d.length) throw new Error('empty');
+      var j = res[0];
+      if(!j || !Array.isArray(j.d) || j.d.length < 50) throw new Error('empty');
       fails = 0;
-      applyList(d.map(function(x){ return slim(x, true); }), Date.now());
-      saveList();
-      if(!tk.EURUSDT) loadEur();
+      saveList({t: j.t, at: Date.now(), d: j.d});
+      if(j.t !== supplyAt || !all.length) applyList(j.d, j.t);
       return true;
     }).catch(function(){
       fails++;
-      if(!coins.length) $('mMsg').textContent = 'The ranking service is busy. Trying again in a few seconds.';
-      return false;
+      if(c && !all.length) applyList(c.d, c.t);
+      if(!all.length) $('mMsg').textContent = 'The coin list is not available right now. Trying again in a few seconds.';
+      return !!c;
     });
   }
   function cycle(also){
     loadList(also).then(function(ok){
-      if(coins.length && needMore()) loadMore();
-      setTimeout(cycle, ok ? 2 * MIN : Math.min(15000 * Math.pow(2, fails - 1), 2 * MIN));
+      setTimeout(cycle, ok ? 30 * MIN : Math.min(15000 * Math.pow(2, fails - 1), 5 * MIN));
     });
   }
-  function loadEur(){
-    fetch(CG + '/simple/price?ids=bitcoin&vs_currencies=usd,eur').then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function(d){ var b = d && d.bitcoin; if(b && b.usd && b.eur){ cgEur = b.usd / b.eur; if(cur === 'eur'){ refreshCharts(false); dirty(); } } }).catch(function(){});
-  }
-  // whole-market figures, one general request every ten minutes
-  var GLOBAL_KEY = 'cap_global';
-  function loadGlobal(){
-    try{ var o = JSON.parse(get(GLOBAL_KEY, 'null')); if(o && o.d && Date.now() - o.t < 10 * MIN){ glob = o.d; drawGlobal(); return; } if(o && o.d){ glob = o.d; drawGlobal(); } }catch(e){}
-    wait(1500).then(function(){ return fetch(CG + '/global'); }).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
-      var d = j && j.data; if(!d) return;
-      glob = {cap: d.total_market_cap && d.total_market_cap.usd, vol: d.total_volume && d.total_volume.usd, btc: d.market_cap_percentage && d.market_cap_percentage.btc,
-        eth: d.market_cap_percentage && d.market_cap_percentage.eth, chg: d.market_cap_change_percentage_24h_usd, n: d.active_cryptocurrencies};
-      set(GLOBAL_KEY, JSON.stringify({t: Date.now(), d: glob}));
-      drawGlobal();
+  // re-rank every minute so a coin passing another shows up without reloading
+  setInterval(function(){ if(all.length && rerank()){ orderKey.market = null; } if(all.length) dirty(); }, MIN);
+
+  /* ---------- data: Kraken, the second exchange (only the coins on our list, one request a minute) ---------- */
+  var KR = 'https://api.kraken.com/0/public', krSym = {}, krEur = null, krPair = {}, ktk = {}, krAt = 0;
+  function krName(s){ return s === 'XBT' ? 'BTC' : s === 'XDG' ? 'DOGE' : s; }
+  function loadKrakenPairs(){
+    try{ var o = JSON.parse(get('cap_krp', 'null')); if(o && o.t && Date.now() - o.t < 24 * 60 * MIN && o.s){ krSym = o.s; krEur = o.e || null; return Promise.resolve(); } }catch(e){}
+    return fetch(KR + '/AssetPairs').then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
+      var res = (j && j.result) || {}, s = {}, e = null;
+      for(var k in res){
+        var w = res[k] && res[k].wsname; if(!w || k.indexOf('.') >= 0) continue;
+        var a = w.split('/'); if(a.length !== 2) continue;
+        if(a[1] === 'USD'){ if(a[0] === 'EUR') e = k; else s[krName(a[0])] = k; }
+      }
+      krSym = s; krEur = e;
+      set('cap_krp', JSON.stringify({t: Date.now(), s: s, e: e}));
     }).catch(function(){});
   }
+  function mapKraken(){
+    krPair = {};
+    every.forEach(function(c){
+      if(c.custom) return;
+      var k = krSym[String(c.symbol || '').toUpperCase()], x = k && ktk[k];
+      if(!x) return;
+      if(c.current_price && Math.abs(x.c / c.current_price - 1) < 0.2) krPair[c.id] = k;
+    });
+  }
+  function loadKraken(){
+    var want = {};
+    every.forEach(function(c){ var k = !c.custom && krSym[String(c.symbol || '').toUpperCase()]; if(k) want[k] = 1; });
+    if(krEur) want[krEur] = 1;
+    var keys = Object.keys(want);
+    if(!keys.length) return Promise.resolve();
+    return fetch(KR + '/Ticker?pair=' + keys.join(',')).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
+      var res = (j && j.result) || {}, now = Date.now();
+      for(var k in res){
+        var x = res[k], c = +(x.c && x.c[0]);
+        if(c > 0) ktk[k] = {c: c, v: +(x.v && x.v[1]) || 0, h: +(x.h && x.h[1]) || 0, l: +(x.l && x.l[1]) || 0, t: now};
+      }
+      krAt = now; listAt = Math.max(listAt, now);
+      mapKraken(); dirty();
+    }).catch(function(){});
+  }
+  function krakenSeries(key, ivMin, from){
+    return bpool(function(){ return fetch(KR + '/OHLC?pair=' + encodeURIComponent(key) + '&interval=' + ivMin).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); })
+      .then(function(j){
+        var res = (j && j.result) || {}, rows = null;
+        for(var k in res) if(k !== 'last' && Array.isArray(res[k])) rows = res[k];
+        if(!rows) return null;
+        return rows.filter(function(x){ return x[0] * 1000 >= (from || 0); })
+          .map(function(x){ return {t: x[0] * 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[6] * +x[5]}; });
+      });
+  }
+
+  /* ---------- whole-market figures, calculated here from our own list ---------- */
+  function computeGlobal(){
+    var tot = 0, prev = 0, b = 0, e = 0;
+    all.forEach(function(c){
+      var v = capUsd(c) || 0; tot += v;
+      var x = live24(c); prev += x == null || x <= -100 ? v : v / (1 + x / 100);
+      if(c.id === 'bitcoin') b = v; if(c.id === 'ethereum') e = v;
+    });
+    glob = {cap: tot, btc: tot ? b / tot * 100 : null, eth: tot ? e / tot * 100 : null, chg: prev ? (tot / prev - 1) * 100 : null, n: all.length};
+    drawGlobal();
+  }
+  function loadGlobal(){ if(all.length) computeGlobal(); }
   function drawGlobal(){
     if(!glob) return;
     $('gCap').textContent = fmtCap(toCur(glob.cap));
     $('gCapChg').innerHTML = glob.chg != null ? fmtPct(glob.chg) : '';
-    $('gVol').textContent = fmtCap(toCur(glob.vol));
     $('gBtc').textContent = glob.btc != null ? glob.btc.toFixed(1) + '%' : '–';
     $('gEth').textContent = glob.eth != null ? glob.eth.toFixed(1) + '%' : '–';
-    $('gN').textContent = glob.n ? glob.n.toLocaleString('en-US') : '–';
+    $('gN').textContent = glob.n ? String(glob.n) : '–';
   }
 
   /* ---------- tokens added by address, and stocks (portfolio) ---------- */
@@ -529,20 +557,25 @@
   /* ---------- chart history ---------- */
   // [[time, usd price], ...] or null. In quiet mode only the general list's own 7-day line is used.
   function fromSpark(c, rg){
-    var s = (c.sparkline_in_7d && c.sparkline_in_7d.price) || [], now = listAt || Date.now();
+    var s = (c.sparkline_in_7d && c.sparkline_in_7d.price) || [], now = supplyAt || Date.now();
     if(s.length < 2) return null;
-    var a = s.map(function(v, i){ return [now - (s.length - 1 - i) * 3600000, v]; });
-    return rg === '24h' ? a.slice(-25) : a;
+    var step = 7 * DAY / (s.length - 1);
+    var a = s.map(function(v, i){ return [now - (s.length - 1 - i) * step, v]; });
+    return rg === '24h' ? a.slice(-Math.max(2, Math.round(DAY / step) + 1)) : a;
   }
   function loadSeries(c, rg){
     var k = c.id + ':' + rg, R = RANGES[rg], sym = pairs[c.id], ttl = sym ? 5 * MIN : R.ttl, hit = cache[k];
-    if((rg === '24h' || rg === '7d') && (quiet || !sym)) return Promise.resolve(fromSpark(c, rg));
+    if((rg === '24h' || rg === '7d') && quiet) return Promise.resolve(fromSpark(c, rg));
     if(quiet) return Promise.resolve(null);
     if(hit && Date.now() - hit.t < ttl) return hit.p;
     var p;
     if(sym) p = bpool(function(){ return bget('/klines?symbol=' + sym + '&interval=' + R.iv + '&limit=' + R.n); }).then(function(d){ return d.map(function(x){ return [x[6], +x[4]]; }); });
     else if(c.custom) p = Promise.resolve(null);
-    else p = cgSlow(CG + '/coins/' + encodeURIComponent(c.id) + '/market_chart?vs_currency=usd&days=' + R.days).then(function(d){ return d.prices; });
+    else if(krPair[c.id]){
+      var KIV = {'24h': 30, '7d': 240, '30d': 240, '1y': 10080, 'all': 21600}[rg];
+      p = krakenSeries(krPair[c.id], KIV, R.days === 'max' ? 0 : Date.now() - R.days * DAY).then(function(d){ return d && d.map(function(x){ return [x.t, x.c]; }); });
+    }
+    else p = Promise.resolve(rg === '24h' || rg === '7d' ? fromSpark(c, rg) : null);
     var entry = {t: Date.now(), p: null};
     entry.p = p.then(function(a){ if(a && a.length > 1) return a; entry.t = Date.now() - ttl + MIN; return null; }, function(){ entry.t = Date.now() - ttl + MIN; return null; });
     cache[k] = entry;
@@ -606,7 +639,7 @@
     if(k === 'price') return usd(c) || 0;
     if(k === 'chg'){ var r = R[tab][c.id]; var v = chgOf(c, r && r.first); return v == null ? -1e9 : v; }
     if(k === 'cap') return capUsd(c) || 0;
-    if(k === 'vol') return c.total_volume || 0;
+    if(k === 'vol') return volUsd(c) || 0;
     return 0;
   }
   function sorted(list){
@@ -848,14 +881,14 @@
     if(tab !== 'market') return;
     var zp = zecT.zcPrice; setT('zcPrice', bigNum(fmtPrice(price(z))), true); if(zecT.zcPrice !== zp) fitBig($('zcPrice')); setT('zcChg', fmtPct(chgOf(z, r && r.first)), true); setT('zcRg', rgLabel(range));
     setT('zcRank', z.market_cap_rank ? 'rank ' + z.market_cap_rank : '\u2013'); setT('zcBtc', b && u ? (u / b).toFixed(5) : '\u2013');
-    setT('zcCap', fmtCap(cap(z))); setT('zcVol', fmtCap(toCur(z.total_volume)));
+    setT('zcCap', fmtCap(cap(z))); setT('zcVol', fmtCap(toCur(volUsd(z))));
     var w = $('zcWatch'), on = watch.has('zcash');
     if(w.dataset.on !== String(on)){ w.dataset.on = String(on); w.className = 'wb' + (on ? ' on' : ''); w.textContent = on ? '\u25C8' : '+'; w.title = on ? 'Remove Zcash from watchlist' : 'Add Zcash to watchlist'; }
   }
   function update(){
     updateZec();
     var stale = coins.length > 0 && Date.now() - listAt > 10 * MIN;
-    var st = stale ? 'Ranking last refreshed at ' + new Date(listAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '. Prices from Binance stay live; dimmed prices date from then.' : '';
+    var st = stale ? 'No live prices since ' + new Date(listAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '. Dimmed prices are from the daily list until the exchanges answer again.' : '';
     if(st !== staleT){ $('stale').textContent = st; staleT = st; }
     if(tab === 'port'){ updatePort(stale); return; }
     if(tab === 'market' && mview === 'heat'){ updateHeat(); }
@@ -868,7 +901,7 @@
         if(t !== r.pt){ r.price.textContent = t; r.pt = t; }
         r.pv = p;
         t = fmtCap(cap(c)); if(t !== r.ct){ r.cap.textContent = t; r.ct = t; }
-        if(r.vol){ t = fmtCap(toCur(c.total_volume)); if(t !== r.vt){ r.vol.textContent = t; r.vt = t; } }
+        if(r.vol){ t = fmtCap(toCur(volUsd(c))); if(t !== r.vt){ r.vol.textContent = t; r.vt = t; } }
         t = fmtPct(chgOf(c, r.first)); if(t !== r.gt){ r.chg.innerHTML = t; r.gt = t; }
       }
     }
@@ -1508,7 +1541,7 @@
         '<div class="hl"><div class="row"><span>24h low</span><span>24h high</span></div><div class="bar"><i id="cpHlI"></i></div><div class="row"><span id="cpLo">–</span><span id="cpHi">–</span></div></div>' +
         '<dl class="stats" id="cpStats"></dl>' +
         '<div class="tape" id="cpTape"><div class="tt"><span>Live trades</span><span>Binance</span></div><div id="cpTrades"></div></div>' +
-        '<div class="cp-links">More about ' + esc(c.name) + ' on <a href="https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener noreferrer">CoinGecko ↗</a></div>' +
+        '<div class="cp-links">Supply from the daily Captastic list' + (supplyAt ? ', ' + new Date(supplyAt).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) : '') + '.</div>' +
       '</div></div></div>', 'coinpage');
     CP = {c: c, rg: rg, data: null, line: false, ws: null, draw: 0, hover: -1, sym: pairs[c.id] || null, trades: [], closed: false};
     $('cpX').onclick = closeTop;
@@ -1535,7 +1568,7 @@
     $('cpPrice').textContent = fmtPrice(price(c));
     var ch = live24(c);
     $('cpChg').innerHTML = fmtPct(ch) + ' <span class="muted">24h</span>' + (cur !== 'usd' ? ' <span class="muted">· ' + esc(fmtUsd(u)) + '</span>' : '');
-    var lo = c.low_24h, hi = c.high_24h;
+    var hl = hl24(c), lo = hl.lo, hi = hl.hi;
     if(lo && hi && hi > lo){
       lo = Math.min(lo, u); hi = Math.max(hi, u);
       $('cpLo').textContent = fmtPrice(toCur(lo)); $('cpHi').textContent = fmtPrice(toCur(hi));
@@ -1544,7 +1577,7 @@
     var sup = supplyOf(c), fdv = c.fully_diluted_valuation || (c.max_supply ? c.max_supply * u : c.total_supply ? c.total_supply * u : null);
     var athP = c.ath ? (u / c.ath - 1) * 100 : null;
     var items = [
-      ['Market cap', fmtCap(cap(c))], ['Volume 24h', fmtCap(toCur(c.total_volume))],
+      ['Market cap', fmtCap(cap(c))], ['Volume 24h', fmtCap(toCur(volUsd(c)))],
       ['Circulating', sup ? fmtNum(sup) + ' ' + String(c.symbol).toUpperCase() : '–'], ['Max supply', c.max_supply ? fmtNum(c.max_supply) : c.total_supply ? '∞' : '–'],
       ['Fully diluted', fmtCap(toCur(fdv))], ['Total supply', fmtNum(c.total_supply)],
       ['All-time high', c.ath ? fmtPrice(toCur(c.ath)) : '–'], ['From ATH', athP != null ? '<span class="' + (athP >= 0 ? 'up' : 'down') + '">' + pctTxt(athP, 1) + '</span>' : '–']
@@ -1572,14 +1605,20 @@
         my.data = d.map(function(x){ return {t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[7]}; });
         $('cpMsg').hidden = true; paint(); liveCoin(my, R0.iv);
       }).catch(function(){ if(my === CP) $('cpMsg').textContent = 'Could not load the chart. Try again in a moment.'; });
-    }else{
-      note.textContent = 'Price line in US dollars from CoinGecko (this coin does not trade on Binance).';
-      cgSlow(CG + '/coins/' + encodeURIComponent(my.c.id) + '/market_chart?vs_currency=usd&days=' + RANGES[my.rg].days).then(function(d){
+    }else if(krPair[my.c.id]){
+      var kp = krPair[my.c.id], KIV = {'24h': 15, '7d': 60, '30d': 240, '1y': 1440, 'all': 10080}[my.rg];
+      note.textContent = 'Candles in US dollars from the Kraken ' + String(my.c.symbol).toUpperCase() + '/USD market. Opening a chart tells Kraken which coin you looked at.';
+      krakenSeries(kp, KIV, RANGES[my.rg].days === 'max' ? 0 : Date.now() - RANGES[my.rg].days * DAY).then(function(d){
         if(my.closed || my !== CP) return;
-        my.line = true; my.data = (d.prices || []).map(function(x){ return {t: x[0], c: x[1]}; });
+        my.line = false; my.data = d || [];
         $('cpMsg').hidden = my.data.length > 1; if(my.data.length < 2) $('cpMsg').textContent = 'No chart for this coin.';
         paint();
-      }).catch(function(){ if(my === CP) $('cpMsg').textContent = 'The chart service is busy. Try again in a minute.'; });
+      }).catch(function(){ if(my === CP) $('cpMsg').textContent = 'Could not load the chart. Try again in a moment.'; });
+    }else{
+      var sp = fromSpark(my.c, '7d');
+      note.textContent = 'This coin is not on Binance or Kraken. The line is the last 7 days from the daily list.';
+      if(!sp){ $('cpMsg').textContent = 'No chart for this coin.'; return; }
+      my.line = true; my.data = sp.map(function(x){ return {t: x[0], c: x[1]}; }); $('cpMsg').hidden = true; paint();
     }
   }
   function liveCoin(my, iv){
@@ -1697,9 +1736,10 @@
         '<li><b>Searching</b> happens on your device, in a list it already has. What you type is never sent anywhere.</li>' +
         '<li><b>Backups</b> are files on your own device. You can lock them with a password (AES-256).</li></ul>' +
       '<h3>What the data services see</h3><ul>' +
-        '<li><b>CoinGecko</b> sends the same general lists to everyone (top 100, top 500, market totals). It cannot tell what you watch or hold.</li>' +
-        '<li><b>Binance</b> streams live prices for the whole market to everyone, the same for every visitor.</li>' +
-        '<li><b>Charts and the coin page</b> ask Binance for one coin’s history, so Binance can see which coin you looked at (never how much you hold). Quiet mode turns this off.</li>' +
+        '<li><b>The coin list</b> (names and supply of the top 500) comes from zectastic.com itself, refreshed once a day. No ranking service is contacted from your device.</li>' +
+        '<li><b>Market cap and rank</b> are calculated on your device: live exchange price \u00D7 supply.</li>' +
+        '<li><b>Binance</b> streams live prices for the whole market, and <b>Kraken</b> answers one general price request a minute. Both send the same data to every visitor.</li>' +
+        '<li><b>Charts and the coin page</b> ask Binance (or Kraken) for one coin’s history, so that exchange can see which coin you looked at (never how much you hold). Quiet mode turns this off.</li>' +
         '<li><b>Kraken</b> (stocks) and <b>DexScreener</b> (tokens added by address) are only asked when you hold those. They never see amounts.</li>' +
         '<li>Like every website, these services see your IP address. Use a VPN or Tor Browser if you want to hide it too.</li></ul>' +
       '<div class="pv-row"><div><b>Quiet mode</b><p>Only general lists are loaded. Small charts use 7-day data; no per-coin requests are made.</p></div><button type="button" class="chip' + (quiet ? ' on' : '') + '" id="pvQuiet"><span class="knob"></span> ' + (quiet ? 'On' : 'Off') + '</button></div>' +
@@ -1854,7 +1894,10 @@
   });
   cycle(snap);
   connect();
-  loadGlobal(); setInterval(loadGlobal, 10 * MIN);
+  loadGlobal(); setInterval(loadGlobal, MIN);
+  // the second exchange: start once the coin list is in, then once a minute
+  snap.then(function(){ return loadKrakenPairs(); }).then(function(){ var go = function(){ if(all.length) loadKraken(); else setTimeout(go, 2000); }; go(); });
+  setInterval(function(){ if(all.length) loadKraken(); }, MIN);
   snap.then(refreshCustom); setInterval(refreshCustom, MIN);
   snap.then(refreshStocks); setInterval(refreshStocks, 2 * MIN);
   setInterval(function(){ dirty(); if(CP) drawCoinSide(); }, 15000);
