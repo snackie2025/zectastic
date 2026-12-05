@@ -39,7 +39,7 @@
   var range = get('cap_range', '7d'); if(!RANGES[range]) range = '7d';
   var tiles = get('cap_layout', 'list') === 'tiles';
   var mview = get('cap_mview', 'list') === 'heat' ? 'heat' : 'list';
-  var filter = get('cap_filter', get('cap_real', '0') === '1' ? 'real' : 'all'); if(['all', 'real', 'privacy'].indexOf(filter) < 0) filter = 'all';
+  var filter = get('cap_filter', get('cap_real', '0') === '1' ? 'real' : 'all'); if(filter !== 'privacy') filter = 'all';
   var quiet = get('cap_quiet', '0') === '1';
   var hide = get('cap_hide', '0') === '1';
   var sortBy = {k: 'rank', asc: true};
@@ -346,8 +346,11 @@
   function rerank(){
     if(!all.length) return;
     all.sort(function(a, b){ return (capUsd(b) || 0) - (capUsd(a) || 0); });
-    all.forEach(function(c, i){ c.market_cap_rank = i + 1; });
-    coins = all.slice(0, 100); more = all.slice(100);
+    // only real coins get a rank, so the list counts 1, 2, 3 ... without gaps.
+    // stablecoins, wrapped and staked tokens stay findable but have no rank.
+    var real = [], rest = [];
+    all.forEach(function(c){ if(isReal(c)){ real.push(c); c.market_cap_rank = real.length; } else { rest.push(c); c.market_cap_rank = null; } });
+    coins = real.slice(0, 100); more = real.slice(100).concat(rest);
     btc = byId.bitcoin || all.filter(function(c){ return c.id === 'bitcoin'; })[0] || null;
     var old = topIds;
     joinLists();
@@ -651,9 +654,8 @@
     });
   }
   function marketList(){
-    if(filter === 'real') return coins.filter(isReal);
     if(filter === 'privacy') return every.filter(function(c){ return PRIVACY.has(c.id); }).sort(function(a, b){ return (a.market_cap_rank || 1e9) - (b.market_cap_rank || 1e9); });
-    return coins;
+    return coins; // already the top 100 real coins, see rerank()
   }
   function watchList(){ return every.filter(function(c){ return watch.has(c.id) && !c.custom; }); }
   function portList(){ return every.filter(function(c){ return P.hold[c.id] > 0; }); }
@@ -844,7 +846,7 @@
       $('pNote').textContent = !gone ? '' : !more.length ? 'Looking up ' + (gone === 1 ? 'a holding' : gone + ' holdings') + ' outside the top 100…'
         : gone + (gone === 1 ? ' holding is' : ' holdings are') + ' outside the top 500 right now, so hidden and not counted in the total.';
     }
-    $('mNote').textContent = !coins.length ? '' : filter === 'real' ? (coins.length - marketList().length) + ' stablecoins, wrapped and staked tokens hidden.'
+    $('mNote').textContent = !coins.length ? '' : filter === 'all' ? 'Top 100 coins by market cap. Stablecoins, wrapped and staked tokens are not ranked.'
       : filter === 'privacy' ? (more.length ? 'Privacy coins in the top 500, by market cap. Prices are public; what you look at stays private.' : 'Looking for privacy coins beyond the top 100\u2026') : '';
   }
 
