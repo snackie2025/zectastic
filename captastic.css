@@ -15,7 +15,7 @@
 }
 *{box-sizing:border-box; margin:0; padding:0;}
 html{-webkit-text-size-adjust:100%;}
-body{background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.5; min-height:100vh; padding-bottom:env(safe-area-inset-bottom);}
+body{background:radial-gradient(1100px 420px at 78% -120px, rgba(255,90,31,.11), transparent 70%) no-repeat, radial-gradient(900px 380px at 0% -160px, rgba(244,183,40,.07), transparent 70%) no-repeat, var(--bg); color:var(--text); font-family:var(--sans); line-height:1.5; min-height:100vh; padding-bottom:env(safe-area-inset-bottom);}
 a{color:inherit;}
 button{font:inherit; color:inherit;}
 ::selection{background:var(--gold); color:#050608;}
@@ -55,6 +55,9 @@ header.top-bar{position:sticky; top:0; z-index:50; background:rgba(5,6,8,.88); -
 .gbar::-webkit-scrollbar{display:none;}
 .gbar .wrap{display:flex; gap:26px; padding-top:8px; padding-bottom:8px; white-space:nowrap;}
 .gbar b{color:var(--text); font-weight:500; margin-left:6px;}
+.gbar .g-zec{background:none; border:0; padding:0; font:inherit; color:#F4B728; cursor:pointer; letter-spacing:.04em;}
+.gbar .g-zec b{color:var(--text);}
+.gbar .g-zec:hover b{text-decoration:underline;}
 .gbar .privacy-chip{margin-left:auto; color:var(--teal); background:none; border:0; cursor:pointer; font:inherit;}
 .gbar .privacy-chip:hover{text-decoration:underline;}
 
@@ -290,6 +293,34 @@ footer.foot a{color:var(--muted);} footer.foot a:hover{color:var(--teal);}
 .tip-install button{background:none; border:0; color:var(--muted); font:inherit; cursor:pointer;}
 .tip-install .btn{color:#050608; padding:6px 12px; font-size:11px;}
 
+
+/* ---------- Zcash spotlight ---------- */
+.zec-card{position:relative; border-radius:var(--r); padding:20px 22px 16px; margin-bottom:14px; cursor:pointer; overflow:hidden;
+  background:linear-gradient(135deg, rgba(244,183,40,.13), rgba(13,14,17,.96) 42%, rgba(255,90,31,.07)); border:1px solid rgba(244,183,40,.38);
+  box-shadow:0 18px 50px rgba(244,183,40,.06);}
+.zec-card::after{content:"ZEC"; position:absolute; right:-10px; bottom:-34px; font-family:var(--display); font-weight:900; font-stretch:125%; font-size:150px; line-height:1; color:rgba(244,183,40,.045); pointer-events:none;}
+.zec-card:hover{border-color:rgba(244,183,40,.6);}
+.zc-top{display:flex; align-items:center; justify-content:space-between; gap:12px;}
+.zc-id{display:flex; align-items:center; gap:12px; min-width:0;}
+.zc-logo img, .zc-logo .badge{width:40px; height:40px; display:block; border-radius:50%; box-shadow:0 0 0 4px rgba(244,183,40,.15);}
+.zc-name{font-family:var(--display); font-weight:900; font-stretch:112%; text-transform:uppercase; font-size:22px; line-height:1; letter-spacing:-.01em;}
+.zc-name span{font-family:var(--mono); font-size:12px; color:var(--muted); font-weight:400; letter-spacing:.04em; margin-left:6px;}
+.zc-tag{font-family:var(--mono); font-size:11.5px; color:#F4B728; margin-top:5px;}
+.zc-main{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:22px; align-items:end; margin-top:14px; position:relative; z-index:1;}
+.zc-price{font-family:var(--display); font-weight:900; font-stretch:108%; font-size:clamp(34px,4.4vw,52px); line-height:1; letter-spacing:-.025em; font-variant-numeric:tabular-nums;}
+.zc-chg{font-family:var(--mono); font-size:14px; margin-top:6px;}
+.zc-stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:16px;}
+.zc-stats dt{font-family:var(--mono); font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted);}
+.zc-stats dd{font-family:var(--mono); font-size:13px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.zc-chart{height:96px; display:flex; align-items:center; color:#F4B728;}
+.zc-chart svg{width:100%; height:96px; display:block;}
+.zc-foot{display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; margin-top:14px; padding-top:12px; border-top:1px solid rgba(244,183,40,.16); font-family:var(--mono); font-size:11.5px; color:var(--muted); position:relative; z-index:1;}
+.zc-links a, .zc-links .link{color:#F4B728; text-decoration:none;}
+.zc-links a:hover, .zc-links .link:hover{text-decoration:underline;}
+.cp-zec{display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:14px; padding:10px 12px; border-radius:12px; border:1px solid rgba(244,183,40,.35); background:rgba(244,183,40,.07); font-family:var(--mono); font-size:12px; color:#F4D58A;}
+.cp-zec a{color:#F4B728;}
+.cp-acts .btn .ic{margin-right:6px;}
+
 /* ---------- Bottom bar (phones) ---------- */
 .bottom-nav{display:none;}
 
@@ -323,6 +354,46 @@ footer.foot a{color:var(--muted);} footer.foot a:hover{color:var(--teal);}
   .cp-head{padding:12px 14px;} .cp-head img, .cp-head .badge{width:32px; height:32px;}
   .cp-body{padding:14px;}
   .cp-chart{height:300px;}
+
+  /* tighter head, one swipeable row of controls */
+  .head{padding:16px 0 10px; gap:10px;}
+  .eyebrow{font-size:10.5px; margin-bottom:6px;}
+  h1{font-size:clamp(26px,8.2vw,36px);}
+  .controls{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; width:calc(100% + 28px); margin:0 -14px; padding:2px 14px 4px; scroll-padding:14px;}
+  .controls::-webkit-scrollbar{display:none;}
+  .controls > *{flex:none;}
+  /* movers: two cards side by side that you swipe */
+  .movers{display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; width:calc(100% + 28px); margin:0 -14px 12px; padding:0 14px; gap:10px;}
+  .movers::-webkit-scrollbar{display:none;}
+  .mv-box{flex:0 0 88%; scroll-snap-align:start; padding:10px 12px;}
+  .mv-title{margin-bottom:6px;}
+  /* Zcash card */
+  .zec-card{padding:14px 14px 12px; margin-bottom:12px;}
+  .zec-card::after{font-size:110px; bottom:-26px;}
+  .zc-logo img, .zc-logo .badge{width:32px; height:32px;}
+  .zc-name{font-size:18px;} .zc-tag{font-size:10.5px;}
+  .zc-main{grid-template-columns:1fr; gap:10px; margin-top:10px;}
+  .zc-price{font-size:clamp(30px,9vw,40px);}
+  .zc-stats{grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:12px;}
+  .zc-stats dt{font-size:8.5px; letter-spacing:.08em;} .zc-stats dd{font-size:11.5px;}
+  .zc-chart, .zc-chart svg{height:64px;}
+  .zc-foot{font-size:10.5px;} .zc-foot > span:first-child{display:none;}
+  /* coin page: one line of buttons */
+  .cp-head{flex-wrap:nowrap; gap:10px;}
+  .cp-head > div:nth-child(2){min-width:0; flex:1;}
+  .cp-name{font-size:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .cp-name span{display:none;}
+  .cp-rank{display:none;}
+  .cp-acts{gap:6px;}
+  .cp-acts .btn{padding:9px 11px;} .cp-acts .btn .tx{display:none;} .cp-acts .btn .ic{margin:0;}
+  .close-x{width:34px; height:34px; flex:none;}
+  .ohlc{font-size:10.5px;} .ohlc b{margin:0 6px 0 2px;}
+  .cp-tools{margin:12px 0 6px;}
+  /* portfolio */
+  #pCoin{flex:1 1 100%;}
+  .p-value{font-size:clamp(32px,10vw,44px);}
+  .p-hist, .p-hist svg{height:56px;}
+  .p-foot{flex-direction:column;}
   .bottom-nav{display:grid; grid-template-columns:repeat(4,1fr); position:fixed; left:0; right:0; bottom:0; z-index:60; background:rgba(8,9,11,.94); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-top:1px solid var(--line); padding:6px 6px calc(6px + env(safe-area-inset-bottom));}
   .bottom-nav a, .bottom-nav button{display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 0; border:0; background:none; color:var(--muted); text-decoration:none; font-family:var(--mono); font-size:10px; letter-spacing:.06em; text-transform:uppercase; cursor:pointer;}
   .bottom-nav .ic{font-size:18px; line-height:1;}

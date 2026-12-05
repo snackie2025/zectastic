@@ -6,8 +6,8 @@
 <!-- Security rule: this page may only load code, images and data from the addresses listed here. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.coingecko.com; connect-src 'self' https://api.coingecko.com https://data-api.binance.vision https://api.binance.com wss://stream.binance.com:9443 wss://data-stream.binance.vision https://api.kraken.com https://api.dexscreener.com; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Captastic · Watchlist</title>
-<meta name="description" content="Your crypto watchlist, live. Saved only in your browser. No account, no tracking.">
+<title>Captastic · Private watchlist</title>
+<meta name="description" content="A live crypto watchlist that is saved only on your own device. No account, no cookies, no tracking.">
 <meta name="theme-color" content="#050608">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,8 +18,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/captastic-icon-v2-192.png">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/captastic.css?v=3.0">
-<script src="/captastic.js?v=3.0" defer></script>
+<link rel="stylesheet" href="/captastic.css?v=3.1">
+<script src="/captastic.js?v=3.1" defer></script>
 </head>
 <body data-tab="watch">
 
@@ -41,6 +41,8 @@
 </header>
 
 <div class="gbar" id="gbar"><div class="wrap">
+  <button type="button" class="g-zec" data-act="zec">ZEC<b id="gZec">–</b> <span id="gZecChg"></span></button>
+  <span>ZEC/BTC<b id="gZecBtc">–</b></span>
   <span>Market cap<b id="gCap">–</b> <span id="gCapChg"></span></span>
   <span>24h volume<b id="gVol">–</b></span>
   <span>BTC dominance<b id="gBtc">–</b></span>
@@ -60,12 +62,33 @@
       <div class="seg" id="range" role="group" aria-label="Period"><button data-v="24h">24h</button><button data-v="7d">7d</button><button data-v="30d">30d</button><button data-v="1y">1y</button><button data-v="all">All</button></div>
       <div class="seg" id="mview" role="group" aria-label="Market view"><button data-v="list">List</button><button data-v="heat">Heatmap</button></div>
       <div class="seg" id="layout" role="group" aria-label="Watchlist layout"><button data-v="list">List</button><button data-v="tiles">Tiles</button></div>
-      <button type="button" class="chip" id="realChip" title="Hide stablecoins, wrapped, staked and tokenised assets"><span class="knob"></span> Real coins only</button>
+      <div class="seg" id="filter" role="group" aria-label="Which coins"><button data-v="all">All</button><button data-v="real" title="Hide stablecoins, wrapped, staked and tokenised assets">No stablecoins</button><button data-v="privacy" title="Coins built for private payments">◈ Privacy coins</button></div>
     </div>
   </div>
 
   <!-- MARKET -->
   <section id="market">
+    <article class="zec-card" id="zecCard" data-id="zcash" hidden>
+      <div class="zc-top">
+        <div class="zc-id"><span class="zc-logo" id="zcLogo"></span><div><div class="zc-name">Zcash <span>ZEC</span></div><div class="zc-tag">◈ Private by design · shielded payments</div></div></div>
+        <div class="zc-acts"><button type="button" class="wb" id="zcWatch" data-w="zcash" aria-label="Watch Zcash">+</button></div>
+      </div>
+      <div class="zc-main">
+        <div class="zc-left">
+          <div class="zc-price" id="zcPrice">–</div>
+          <div class="zc-chg"><span id="zcChg"></span> <span class="muted" id="zcRg">7d</span></div>
+          <dl class="zc-stats">
+            <div><dt>Rank</dt><dd id="zcRank">–</dd></div>
+            <div><dt>ZEC/BTC</dt><dd id="zcBtc">–</dd></div>
+            <div><dt>Market cap</dt><dd id="zcCap">–</dd></div>
+            <div><dt>Volume 24h</dt><dd id="zcVol">–</dd></div>
+          </dl>
+        </div>
+        <div class="zc-chart" id="zcChart"><span class="sk ch" style="width:100%;height:60px"></span></div>
+      </div>
+      <div class="zc-foot"><span>Zectastic is built around Zcash: money that keeps your business your own.</span><span class="zc-links"><a href="/learn">Learn Zcash</a> · <a href="/zecmap">Live ZEC map</a> · <button type="button" class="link" data-act="zec">Open chart →</button></span></div>
+    </article>
+
     <div class="movers" id="movers">
       <div class="mv-box"><div class="mv-title"><span>▲ Top gainers</span><span id="mvRg1">24h</span></div><div class="mv-list" id="mvUp"></div></div>
       <div class="mv-box"><div class="mv-title"><span>▼ Top losers</span><span id="mvRg2">24h</span></div><div class="mv-list" id="mvDown"></div></div>
@@ -100,9 +123,9 @@
         <div class="p-sub"><span><span class="k" id="pRg">7d</span><span id="pChg"></span></span><span><span class="k">Profit / loss</span><span id="pPl">–</span></span></div>
         <div class="p-hist" id="pHist"></div>
         <form class="p-add" id="pForm" autocomplete="off">
-          <input class="field" id="pCoin" placeholder="Coin, contract address, or $TICKER" aria-label="Project" autocomplete="off" spellcheck="false">
+          <input class="field" id="pCoin" placeholder="Search coin, e.g. Zcash" aria-label="Project" autocomplete="off" spellcheck="false">
           <input class="field" id="pAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount">
-          <input class="field" id="pCost" inputmode="decimal" placeholder="Buy price (optional)" aria-label="Buy price per coin, optional">
+          <input class="field" id="pCost" inputmode="decimal" placeholder="Buy price" aria-label="Buy price per coin, optional">
           <button type="submit" class="btn">Add</button>
           <div class="sugg" id="pSugg" hidden></div>
         </form>
@@ -131,7 +154,8 @@
   <div class="note" id="stale"></div>
   <footer class="foot">
     Live prices: <a href="https://www.binance.com" target="_blank" rel="noopener noreferrer">Binance</a> · Ranking, supply and logos: <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a><br>
-    © 2026 Captastic · <a href="/">Zectastic</a> · <button type="button" class="link" id="footPriv" style="color:inherit;letter-spacing:inherit;text-transform:inherit;">Privacy</button>
+    Captastic is part of <a href="/">Zectastic</a>, built around Zcash. Privacy should be normal.<br>
+    © 2026 Captastic · <button type="button" class="link" id="footPriv" style="color:inherit;letter-spacing:inherit;text-transform:inherit;">Privacy</button>
   </footer>
 </main>
 
