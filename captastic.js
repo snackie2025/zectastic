@@ -698,7 +698,7 @@
       body.innerHTML = view.map(function(c, i){
         var cls = (c.id === 'zcash' ? 'z' : '') + (!calm && allIn ? ' in' : '');
         return '<tr data-id="' + esc(c.id) + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + (!calm && allIn ? ' style="--i:' + Math.min(i, 14) + '"' : '') + '>' +
-          '<td class="l"><span class="sy">' + esc(String(c.symbol).toUpperCase()) + (watch.has(c.id) && sec === 'market' ? '<i class="wd" title="On your watchlist"></i>' : '') + '</span><span class="nm">' + esc(c.name) + '</span></td>' +
+          '<td class="l"><span class="rk">' + (c.market_cap_rank || '') + '</span><span class="sy">' + esc(String(c.symbol).toUpperCase()) + (watch.has(c.id) && sec === 'market' ? '<i class="wd" title="On your watchlist"></i>' : '') + '</span><span class="nm">' + esc(c.name) + '</span></td>' +
           '<td class="px"></td><td class="ch"></td><td class="d"></td><td class="d"></td><td class="d sp"></td></tr>';
       }).join('');
       var trs = body.children;
