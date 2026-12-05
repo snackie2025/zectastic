@@ -40,7 +40,7 @@
   var range = get('cap_range', '7d'); if(!RANGES[range]) range = '7d';
   var tiles = get('cap_layout', 'list') === 'tiles';
   var mview = get('cap_mview', 'list') === 'heat' ? 'heat' : 'list';
-  var realOnly = get('cap_real', '0') === '1';
+  var filter = get('cap_filter', get('cap_real', '0') === '1' ? 'real' : 'all'); if(['all', 'real', 'privacy'].indexOf(filter) < 0) filter = 'all';
   var quiet = get('cap_quiet', '0') === '1';
   var hide = get('cap_hide', '0') === '1';
   var sortBy = {k: 'rank', asc: true};
@@ -48,7 +48,7 @@
   var DOTS = '••••••';
 
   var watch = readWatch();
-  function readWatch(){ try{ var a = JSON.parse(get('cap_watch', '[]')); return new Set(Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []); }catch(e){ return new Set(); } }
+  function readWatch(){ try{ var a = JSON.parse(get('cap_watch', '["zcash"]')); return new Set(Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []); }catch(e){ return new Set(); } }
   function saveWatch(){ set('cap_watch', JSON.stringify(Array.from(watch))); }
 
   /* ---------- portfolios (same storage as before, plus buy prices and value history) ---------- */
@@ -166,6 +166,8 @@
 
   /* ---------- which coins count as real coins (the "Real coins only" switch) ---------- */
   var NOT_REAL = new Set(['tether','usd-coin','dai','ethena-usde','usds','first-digital-usd','paypal-usd','usd1-wlfi','true-usd','binance-usd','usdd','ripple-usd','usdtb','falcon-finance','global-dollar','susds','ethena-staked-usde','blackrock-usd-institutional-digital-liquidity-fund','tether-gold','pax-gold','figure-heloc','staked-ether','wrapped-steth','wrapped-bitcoin','weth','wrapped-beacon-eth','coinbase-wrapped-btc','wrapped-eeth','jito-staked-sol','kelp-dao-restaked-eth','lombard-staked-btc','binance-staked-sol','rocket-pool-eth','mantle-staked-ether','solv-btc','wbnb','bridged-usdc','usual-usd','stasis-eurs','euro-coin','syrupusdc','ondo-us-dollar-yield']);
+  // coins built for private payments or private networks (the "Privacy coins" filter)
+  var PRIVACY = new Set(['zcash','monero','dash','zano','secret','horizen','firo','beam','railgun','oasis-network','iron-fish','pirate-chain','aleo','namada','verge','nym','tornado-cash','dero','session-token','arrr','penumbra','mobilecoin','incognito-privacy-token']);
   function isReal(c){
     if(NOT_REAL.has(c.id)) return false;
     var n = String(c.name || ''), s = String(c.symbol || '');
@@ -571,7 +573,7 @@
   /* =====================================================================
      PAGE
      ===================================================================== */
-  var R = {market: {}, watch: {}, port: {}};   // row state per section: id -> row
+  var R = {market: {}, watch: {}, port: {}, zec: {}};   // row state per section: id -> row
   var orderKey = {market: null, watch: null, port: null};
   var fresh = false, freshId = null, glide = false;
   var io = 'IntersectionObserver' in window ? new IntersectionObserver(function(es){
@@ -609,13 +611,17 @@
       return (a.market_cap_rank || 1e9) - (b.market_cap_rank || 1e9);
     });
   }
-  function marketList(){ return realOnly ? coins.filter(isReal) : coins; }
+  function marketList(){
+    if(filter === 'real') return coins.filter(isReal);
+    if(filter === 'privacy') return every.filter(function(c){ return PRIVACY.has(c.id); }).sort(function(a, b){ return (a.market_cap_rank || 1e9) - (b.market_cap_rank || 1e9); });
+    return coins;
+  }
   function watchList(){ return every.filter(function(c){ return watch.has(c.id) && !c.custom; }); }
   function portList(){ return every.filter(function(c){ return P.hold[c.id] > 0; }); }
 
   function rebuild(){
     if(!coins.length) return;
-    if(tab === 'market'){ if(mview === 'heat') buildHeat(); else buildTable('market'); drawMovers(true); }
+    if(tab === 'market'){ buildZec(); if(mview === 'heat') buildHeat(); else buildTable('market'); drawMovers(true); }
     else if(tab === 'watch') buildTable('watch');
     else buildPort();
     notes();
@@ -674,7 +680,7 @@
     seriesIn(r.c, rg, cu).then(function(a){
       if(g !== gen || r.dead) return;
       if(!a){ r.first = null; r.chart.innerHTML = '<span class="muted">–</span>'; }
-      else{ r.first = a[0]; r.chart.innerHTML = spark(a, r.wide); }
+      else{ r.first = a[0]; r.chart.innerHTML = spark(a, r.wide, r.h); }
       dirty();
     });
   }
@@ -685,12 +691,12 @@
     Array.prototype.forEach.call(document.querySelectorAll('.t-rg'), function(el){ el.textContent = lbl; });
     eurFirst = null;
     if(cur === 'eur' && range !== '24h' && pairs[EUR.id] && !quiet) loadSeries(EUR, range).then(function(a){ eurFirst = a ? a[0][1] : null; dirty(); });
-    ['market', 'watch'].forEach(function(sec){
+    ['market', 'watch', 'zec'].forEach(function(sec){
       var rows = R[sec];
       for(var id in rows){
         var r = rows[id]; if(!r.chart) continue;
         r.first = null; r.need = true;
-        if(blank) r.chart.innerHTML = r.wide ? '<span class="sk ch" style="width:100%;height:40px"></span>' : '<span class="sk ch"></span>';
+        if(blank) r.chart.innerHTML = r.wide ? '<span class="sk ch" style="width:100%;height:' + (r.h || 40) + 'px"></span>' : '<span class="sk ch"></span>';
         if(io){ io.unobserve(r.chart); io.observe(r.chart); } else loadChart(r);
       }
     });
@@ -799,13 +805,42 @@
       $('pNote').textContent = !gone ? '' : !more.length ? 'Looking up ' + (gone === 1 ? 'a holding' : gone + ' holdings') + ' outside the top 100…'
         : gone + (gone === 1 ? ' holding is' : ' holdings are') + ' outside the top 500 right now, so hidden and not counted in the total.';
     }
-    $('mNote').textContent = realOnly && coins.length ? (coins.length - marketList().length) + ' stablecoins, wrapped and staked tokens hidden.' : '';
+    $('mNote').textContent = !coins.length ? '' : filter === 'real' ? (coins.length - marketList().length) + ' stablecoins, wrapped and staked tokens hidden.'
+      : filter === 'privacy' ? (more.length ? 'Privacy coins in the top 500, by market cap. Prices are public; what you look at stays private.' : 'Looking for privacy coins beyond the top 100\u2026') : '';
   }
 
   /* ---------- live update loop ---------- */
   var raf = 0, staleT = '', lastMv = 0;
   function dirty(){ if(!raf) raf = requestAnimationFrame(function(){ raf = 0; update(); }); }
+  // the Zcash card at the top of the market
+  var zecT = {};
+  function buildZec(){
+    var z = byId.zcash, card = $('zecCard');
+    if(!z){ card.hidden = true; return; }
+    card.hidden = false;
+    if(R.zec.zcash && R.zec.zcash.c === z) return;
+    if(!R.zec.zcash){ $('zcLogo').innerHTML = coinIcon(z, 40); }
+    var old = R.zec.zcash;
+    if(old){ old.c = z; return; }
+    var r = {c: z, chart: $('zcChart'), wide: true, h: 96, first: null, need: true};
+    R.zec = {zcash: r};
+    r.chart._row = r; if(io) io.observe(r.chart); else loadChart(r);
+  }
+  function setT(id, html, isHtml){ if(zecT[id] === html) return; zecT[id] = html; var el = $(id); if(!el) return; if(isHtml) el.innerHTML = html; else el.textContent = html; }
+  function updateZec(){
+    var z = byId.zcash; if(!z) return;
+    var r = R.zec.zcash, b = btcUsd(), u = usd(z);
+    setT('gZec', fmtPrice(price(z))); setT('gZecChg', fmtPct(live24(z)), true);
+    setT('gZecBtc', b && u ? (u / b).toFixed(5) : '\u2013');
+    if(tab !== 'market') return;
+    setT('zcPrice', fmtPrice(price(z))); setT('zcChg', fmtPct(chgOf(z, r && r.first)), true); setT('zcRg', rgLabel(range));
+    setT('zcRank', z.market_cap_rank ? '#' + z.market_cap_rank : '\u2013'); setT('zcBtc', b && u ? '\u20BF' + (u / b).toFixed(5) : '\u2013');
+    setT('zcCap', fmtCap(cap(z))); setT('zcVol', fmtCap(toCur(z.total_volume)));
+    var w = $('zcWatch'), on = watch.has('zcash');
+    if(w.dataset.on !== String(on)){ w.dataset.on = String(on); w.className = 'wb' + (on ? ' on' : ''); w.textContent = on ? '\u25C8' : '+'; w.title = on ? 'Remove Zcash from watchlist' : 'Add Zcash to watchlist'; }
+  }
   function update(){
+    updateZec();
     var stale = coins.length > 0 && Date.now() - listAt > 10 * MIN;
     var st = stale ? 'Ranking last refreshed at ' + new Date(listAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '. Prices from Binance stay live; dimmed prices date from then.' : '';
     if(st !== staleT){ $('stale').textContent = st; staleT = st; }
@@ -1410,7 +1445,7 @@
     if(!coins.length){ box.innerHTML = '<div class="s-empty">Loading the coin list…</div>'; return; }
     var h = '';
     if(!sq.trim()){
-      var w = watchList().slice(0, 6), top = coins.slice(0, 6);
+      var w = watchList().slice(0, 6), top = (byId.zcash ? [byId.zcash] : []).concat(coins.filter(function(c){ return c.id !== 'zcash'; }).slice(0, 5));
       sRes = w.concat(top.filter(function(c){ return !watch.has(c.id); }));
       if(w.length) h += '<div class="s-sec">Your watchlist</div>' + w.map(sRow).join('');
       h += '<div class="s-sec">Top by market cap</div>' + sRes.slice(w.length).map(function(c, i){ return sRow(c, i + w.length); }).join('');
@@ -1423,6 +1458,7 @@
   function paintSel(){
     Array.prototype.forEach.call(document.querySelectorAll('#sList .s-row'), function(r){ var on = +r.dataset.i === sSel; r.classList.toggle('on', on); if(on) r.scrollIntoView({block: 'nearest'}); });
   }
+  function wTxt(on){ return '<span class="ic">' + (on ? '\u25C8' : '+') + '</span><span class="tx">' + (on ? 'Watching' : 'Watch') + '</span>'; }
   function startAdd(id){
     go('port', true);
     var c = byId[id]; if(!c) return;
@@ -1446,12 +1482,14 @@
     openOv('coin', '<div class="panel">' +
       '<div class="cp-head">' + coinIcon(c, 40) + '<div><div class="cp-name">' + esc(c.name) + '<span>' + esc(String(c.symbol).toUpperCase()) + '</span></div></div>' +
         (c.market_cap_rank ? '<span class="cp-rank">Rank #' + c.market_cap_rank + '</span>' : '') +
-        '<div class="cp-acts"><button type="button" class="btn ghost" id="cpW">' + (on ? '◈ Watching' : '+ Watch') + '</button><button type="button" class="btn" id="cpP">◔ Add to portfolio</button><button type="button" class="close-x" id="cpX" aria-label="Close">✕</button></div></div>' +
+        '<div class="cp-acts"><button type="button" class="btn ghost" id="cpW" aria-label="Watch">' + wTxt(on) + '</button><button type="button" class="btn" id="cpP" aria-label="Add to portfolio"><span class="ic">\u25D4</span><span class="tx">Add to portfolio</span></button><button type="button" class="close-x" id="cpX" aria-label="Close">✕</button></div></div>' +
       '<div class="cp-body"><div style="min-width:0">' +
         '<div class="cp-price" id="cpPrice">' + esc(fmtPrice(price(c))) + '</div><div class="cp-chg" id="cpChg"></div>' +
         '<div class="cp-tools"><div class="seg" id="cpRange">' + Object.keys(CRANGE).map(function(k){ return '<button data-v="' + k + '" class="' + (k === rg ? 'on' : '') + '">' + (k === 'all' ? 'All' : k) + '</button>'; }).join('') + '</div><div class="ohlc" id="cpOhlc"></div></div>' +
         '<div class="cp-chart" id="cpChart"><canvas id="cpCanvas"></canvas><div class="cmsg" id="cpMsg">Loading the chart…</div></div>' +
         '<div class="cp-note" id="cpNote"></div>' +
+        (c.id === 'zcash' ? '<div class="cp-zec">\u25C8 Zcash lets you pay privately with shielded transactions: amounts and addresses stay hidden. <a href="/learn">Learn how</a> \u00B7 <a href="/zecmap">Live ZEC map</a></div>'
+          : PRIVACY.has(c.id) ? '<div class="cp-zec">\u25C8 A privacy coin. Compare it with Zcash on the <a href="/learn">Zectastic Learn page</a>.</div>' : '') +
       '</div><div class="cp-side">' +
         '<div class="hl"><div class="row"><span>24h low</span><span>24h high</span></div><div class="bar"><i id="cpHlI"></i></div><div class="row"><span id="cpLo">–</span><span id="cpHi">–</span></div></div>' +
         '<dl class="stats" id="cpStats"></dl>' +
@@ -1460,7 +1498,7 @@
       '</div></div></div>', 'coinpage');
     CP = {c: c, rg: rg, data: null, line: false, ws: null, draw: 0, hover: -1, sym: pairs[c.id] || null, trades: [], closed: false};
     $('cpX').onclick = closeTop;
-    $('cpW').onclick = function(){ toggleWatch(c.id); $('cpW').textContent = watch.has(c.id) ? '◈ Watching' : '+ Watch'; };
+    $('cpW').onclick = function(){ toggleWatch(c.id); $('cpW').innerHTML = wTxt(watch.has(c.id)); };
     $('cpP').onclick = function(){ closeTop(); setTimeout(function(){ startAdd(c.id); }, 30); };
     $('cpRange').addEventListener('click', function(e){ var v = e.target.dataset.v; if(!v || v === CP.rg) return; CP.rg = v; set('cap_crange', v); Array.prototype.forEach.call(this.children, function(b){ b.classList.toggle('on', b.dataset.v === v); }); loadCoinChart(); });
     var cv = $('cpCanvas');
@@ -1639,7 +1677,7 @@
   /* ---------- privacy panel ---------- */
   function openPrivacy(){
     openOv('privacy', '<div class="panel"><div class="s-top" style="justify-content:space-between"><span class="eyebrow" style="margin:0">◈ Your privacy</span><button type="button" class="close-x" id="pvX" aria-label="Close">✕</button></div>' +
-      '<div class="pv-body"><h2>How Captastic protects you</h2><p class="muted">No account. No cookies. No tracking. No ads. Nothing you save ever leaves this browser.</p>' +
+      '<div class="pv-body"><h2>How Captastic protects you</h2><p class="muted">No account. No cookies. No tracking. No ads. Nothing you save ever leaves this browser.</p><p class="muted" style="margin-top:8px">Prices are public. What you look at, and what you own, should not be. Captastic is part of Zectastic, built around Zcash, the coin that brings the same idea to payments.</p>' +
       '<h3>What stays on your device</h3><ul>' +
         '<li><b>Your watchlist, portfolios, buy prices and value history</b> are saved in this browser only. There is no server that stores them.</li>' +
         '<li><b>Searching</b> happens on your device, in a list it already has. What you type is never sent anywhere.</li>' +
@@ -1671,9 +1709,9 @@
      NAVIGATION AND CONTROLS
      ===================================================================== */
   var TITLES = {
-    market: ['◈ Top 100 by market cap', 'The market. No noise.', 'Captastic · Market'],
-    watch: ['◈ Your watchlist', 'Your coins. No noise.', 'Captastic · Watchlist'],
-    port: ['◈ Your portfolio', 'Your holdings. No noise.', 'Captastic · Portfolio']
+    market: ['\u25C8 Live market \u00B7 no account, no tracking', 'Track the market. Not you.', 'Captastic \u00B7 Private crypto market tracker'],
+    watch: ['\u25C8 Watchlist \u00B7 saved only on this device', 'Your coins. Your business.', 'Captastic \u00B7 Private watchlist'],
+    port: ['\u25C8 Portfolio \u00B7 never leaves this browser', 'Your money. Your eyes only.', 'Captastic \u00B7 Private portfolio']
   };
   function go(t, push){
     if(!TABS[t]) return;
@@ -1683,7 +1721,7 @@
     ['market', 'watch', 'port'].forEach(function(s){ $(s).hidden = s !== t; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function(a){ if(a.classList.contains('logo')) return; if(a.dataset.go === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     $('eyebrow').textContent = TITLES[t][0]; $('title').textContent = TITLES[t][1]; document.title = TITLES[t][2];
-    $('mview').hidden = t !== 'market'; $('layout').hidden = t !== 'watch'; $('realChip').hidden = t !== 'market';
+    $('mview').hidden = t !== 'market'; $('layout').hidden = t !== 'watch'; $('filter').hidden = t !== 'market';
     document.querySelector('#range [data-v="all"]').hidden = t === 'port';
     if(t === 'port' && range === 'all'){ range = '1y'; mark('range', range); refreshCharts(false); }
     if(t === 'port'){ drawTabs(); drawHist(); showHide(); }
@@ -1699,7 +1737,7 @@
     var a = e.target.closest ? e.target.closest('[data-go]') : null;
     if(a && !e.metaKey && !e.ctrlKey && !e.shiftKey){ e.preventDefault(); closeOv(true); go(a.dataset.go, true); return; }
     var act = e.target.closest ? e.target.closest('[data-act]') : null;
-    if(act){ if(act.dataset.act === 'search') openSearch(); else if(act.dataset.act === 'privacy') openPrivacy(); return; }
+    if(act){ e.stopPropagation(); if(act.dataset.act === 'search') openSearch(); else if(act.dataset.act === 'privacy') openPrivacy(); else if(act.dataset.act === 'zec') openCoin('zcash', true); return; }
   });
   $('cur').addEventListener('click', function(e){
     var v = e.target.dataset.v; if(!v || v === cur) return;
@@ -1724,9 +1762,11 @@
     tiles = v === 'tiles'; set('cap_layout', v); mark('layout', v);
     orderKey.watch = null; rebuild();
   });
-  $('realChip').addEventListener('click', function(){
-    realOnly = !realOnly; set('cap_real', realOnly ? '1' : '0'); this.classList.toggle('on', realOnly);
-    orderKey.market = null; heatKey = ''; rebuild();
+  $('filter').addEventListener('click', function(e){
+    var v = e.target.closest('button') && e.target.closest('button').dataset.v; if(!v || v === filter) return;
+    filter = v; set('cap_filter', v); mark('filter', v);
+    if(v === 'privacy') loadMore(true);
+    orderKey.market = null; heatKey = ''; fresh = true; rebuild();
   });
   Array.prototype.forEach.call(document.querySelectorAll('th[data-sort]'), function(th){
     th.tabIndex = 0;
@@ -1780,7 +1820,7 @@
      ===================================================================== */
   var pendingCoin = null;
   mark('cur', cur); mark('range', range); mark('mview', mview); mark('layout', tiles ? 'tiles' : 'list');
-  $('realChip').classList.toggle('on', realOnly);
+  mark('filter', filter); if(filter === 'privacy') wait(3000).then(function(){ loadMore(); });
   $('mBox').hidden = mview === 'heat'; $('heatBox').hidden = mview !== 'heat';
   markSort(); refreshCharts(false);
   go(tab, false);
