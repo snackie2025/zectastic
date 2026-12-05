@@ -1063,8 +1063,22 @@
   });
 
   /* ---------- hide amounts ---------- */
-  function showHide(){ $('pTotal').setAttribute('aria-pressed', hide ? 'true' : 'false'); $('pHint').textContent = hide ? 'tap to show' : 'tap to hide'; }
-  $('pTotal').addEventListener('click', function(){ hide = !hide; set('cap_hide', hide ? '1' : '0'); showHide(); orderKey.port = null; allocKey = ''; drawHist(); rebuild(); });
+  function showHide(){ $('pTotal').setAttribute('aria-pressed', hide ? 'true' : 'false'); $('pHint').textContent = hide ? 'Show' : 'Hide'; }
+  // hide or show your amounts with a short fade instead of a jump
+  var hiding = false;
+  function toggleHide(){
+    if(hiding) return; hiding = true;
+    var port = $('port'), hero = port.querySelector('.hero');
+    port.classList.add('fade'); hero.classList.add('fade');
+    setTimeout(function(){
+      hide = !hide; set('cap_hide', hide ? '1' : '0'); showHide();
+      if(tw){ cancelAnimationFrame(tw.id); tw = null; }
+      totT = ''; totC = ''; totB = ''; totPL = ''; orderKey.port = null; allocKey = ''; drawHist(); rebuild(); update();
+      requestAnimationFrame(function(){ port.classList.remove('fade'); hero.classList.remove('fade'); hiding = false; });
+    }, 140);
+  }
+  $('pTotal').addEventListener('click', toggleHide);
+  $('pHint').addEventListener('click', toggleHide);
 
   /* ---------- search (shared by the search window and the add box) ---------- */
   function searchCoins(q, n){
@@ -1412,10 +1426,11 @@
   var sq = '', sSel = 0, sRes = [];
   function openSearch(){
     openOv('search', '<div class="panel" style="width:min(640px,100%)">' +
-      '<div class="s-top"><span style="color:var(--gold);font-size:18px">⌕</span><input id="sIn" placeholder="Search by name or ticker" autocomplete="off" spellcheck="false" aria-label="Search coins"><kbd>Esc</kbd></div>' +
+      '<div class="s-top"><span style="color:var(--gold);font-size:18px">⌕</span><input id="sIn" placeholder="Search by name or ticker" autocomplete="off" spellcheck="false" aria-label="Search coins"><button type="button" class="s-close" id="sX">Close</button></div>' +
       '<div class="s-list" id="sList"></div>' +
       '<div class="s-foot"><span><span class="lock">◈</span> Searching happens on your device. Your searches are never sent anywhere.</span><span>↑↓ to move · Enter to open</span></div></div>');
     var inp = $('sIn'); inp.value = sq; inp.focus(); inp.select();
+    $('sX').onclick = function(){ closeOv(); };
     if(coins.length) loadMore();
     drawSearch();
     inp.addEventListener('input', function(){ sq = inp.value; sSel = 0; drawSearch(); });
@@ -1724,6 +1739,9 @@
     document.querySelector('#range [data-v="all"]').hidden = t === 'port';
     if(t === 'port' && range === 'all'){ range = '1y'; mark('range', range); refreshCharts(false); }
     if(t === 'port'){ drawTabs(); drawHist(); showHide(); }
+    // the switches sit under the big number: the Zcash price, the watchlist title or your total
+    var bar = $('bar'), anchor = t === 'port' ? document.querySelector('#port .hero') : $('market');
+    if(t === 'port') anchor.after(bar); else $('main').insertBefore(bar, anchor);
     orderKey[t] = null; fresh = true;
     if(changed) scrollTo(0, 0);
     if(coins.length){ if(needMore()) loadMore(); rebuild(); }
