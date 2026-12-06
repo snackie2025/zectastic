@@ -23,7 +23,6 @@
   function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function $(id){ return document.getElementById(id); }
-  function img(u){ return typeof u === 'string' && /^https:\/\/[a-z0-9.-]*coingecko\.com\//i.test(u) ? u : ''; }
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Keep the address clean (/captastic instead of /captastic.html).
@@ -174,12 +173,11 @@
   }
   function rgLabel(rg){ return rg === 'all' ? 'max' : rg; }
   function coinIcon(c, size){
-    var u = img(c.image);
-    return u ? '<img src="' + esc(u) + '" alt="" width="' + (size || 24) + '" height="' + (size || 24) + '" loading="lazy">'
-      : '<span class="badge">' + esc(String(c.symbol || c.name || '?').charAt(0).toUpperCase()) + '</span>';
+    // no outside images: a letter badge keeps every coin request-free
+    return '<span class="badge">' + esc(String(c.symbol || c.name || '?').charAt(0).toUpperCase()) + '</span>';
   }
 
-  /* ---------- which coins count as real coins (the "Real coins only" switch) ---------- */
+  /* ---------- which coins count as real coins (stablecoins, wrapped and staked tokens are left out) ---------- */
   var NOT_REAL = new Set(['tether','usd-coin','dai','ethena-usde','usds','first-digital-usd','paypal-usd','usd1-wlfi','true-usd','binance-usd','usdd','ripple-usd','usdtb','falcon-finance','global-dollar','susds','ethena-staked-usde','blackrock-usd-institutional-digital-liquidity-fund','tether-gold','pax-gold','figure-heloc','staked-ether','wrapped-steth','wrapped-bitcoin','weth','wrapped-beacon-eth','coinbase-wrapped-btc','wrapped-eeth','jito-staked-sol','kelp-dao-restaked-eth','lombard-staked-btc','binance-staked-sol','rocket-pool-eth','mantle-staked-ether','solv-btc','wbnb','bridged-usdc','usual-usd','stasis-eurs','euro-coin','syrupusdc','ondo-us-dollar-yield']);
   // coins built for private payments or private networks (the "Privacy coins" filter)
   var PRIVACY = new Set(['zcash','monero','dash','zano','secret','horizen','firo','beam','railgun','oasis-network','iron-fish','pirate-chain','aleo','namada','verge','nym','tornado-cash','dero','session-token','arrr','penumbra','mobilecoin','incognito-privacy-token']);
@@ -1730,6 +1728,23 @@
   addEventListener('resize', function(){ if(CP) paint(); });
 
   /* ---------- privacy panel ---------- */
+  var DONATE = 'u1r4t0sa46kv38nw6822qnjzc6xs6mspjwz0rr72wgtk6er20zv25uk04uvnheu6yapdv8k966mlc9x74auxevt2mk4yyuw9xk8mztdps0yhq3ykf69d234kqh0wdhqncm8ejklkptvx0umj8sdenzxkj6xgwlnlcmcjnumlcprudrg0v9';
+  function openDonate(){
+    openOv('donate', '<div class="panel"><div class="s-top" style="justify-content:space-between"><span class="eyebrow" style="margin:0">◈ Support Captastic</span><button type="button" class="close-x" id="dnX" aria-label="Close">✕</button></div>' +
+      '<div class="pv-body dn"><h2>Donate shielded ZEC</h2><p class="muted">Captastic has no ads, no account and no tracking. It runs on donations in shielded Zcash, so we never see who sent what.</p>' +
+      '<div class="dn-grid"><img class="dn-qr" src="/zec-donate.svg" width="200" height="200" alt="QR code of the donation address">' +
+      '<div><div class="dn-k">Shielded ZEC address</div><div class="dn-addr" id="dnAddr">' + DONATE + '</div>' +
+      '<div class="dn-acts"><button type="button" class="btn" id="dnCopy">Copy address</button><a class="btn ghost" href="zcash:' + DONATE + '">Open in wallet</a></div></div></div>' +
+      '<ul><li><b>Scan or copy</b> in a shielded Zcash wallet. Any amount helps.</li><li><b>Private by design.</b> The amount, the sender and the memo stay hidden. No donor list, no names.</li><li>Donations keep Captastic and <a href="/">Zectastic</a> free, and pay for new tools.</li></ul>' +
+      '</div></div>');
+    $('dnX').onclick = closeTop;
+    $('dnCopy').onclick = function(){
+      var b = this;
+      function done(){ b.textContent = 'Copied ✓'; setTimeout(function(){ b.textContent = 'Copy address'; }, 1800); }
+      function fallback(){ var r = document.createRange(); r.selectNodeContents($('dnAddr')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try{ document.execCommand('copy'); done(); }catch(e){ b.textContent = 'Select and copy'; } }
+      if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(DONATE).then(done, fallback); else fallback();
+    };
+  }
   function openPrivacy(){
     openOv('privacy', '<div class="panel"><div class="s-top" style="justify-content:space-between"><span class="eyebrow" style="margin:0">◈ Your privacy</span><button type="button" class="close-x" id="pvX" aria-label="Close">✕</button></div>' +
       '<div class="pv-body"><h2>How Captastic protects you</h2><p class="muted">No account. No cookies. No tracking. No ads. Nothing you save ever leaves this browser.</p><p class="muted" style="margin-top:8px">Prices are public. What you look at, and what you own, should not be. Captastic is part of Zectastic, built around Zcash, the coin that brings the same idea to payments.</p>' +
@@ -1851,6 +1866,9 @@
   $('openPrivacy').addEventListener('click', openPrivacy);
   $('gPriv').addEventListener('click', openPrivacy);
   $('footPriv').addEventListener('click', openPrivacy);
+  $('openDonate').addEventListener('click', openDonate);
+  $('topDonate').addEventListener('click', function(e){ e.preventDefault(); openDonate(); });
+  if(location.hash === '#donate') openDonate();
   document.addEventListener('keydown', function(e){
     if(e.key === 'Escape' && ovKind){ e.preventDefault(); closeTop(); return; }
     var typing = busy();

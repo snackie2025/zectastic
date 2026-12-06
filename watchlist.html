@@ -32,8 +32,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/captastic-icon-v2-192.png">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/captastic.css?v=5.3">
-<script src="/captastic.js?v=5.3" defer></script>
+<link rel="stylesheet" href="/captastic.css?v=5.5">
+<script src="/captastic.js?v=5.5" defer></script>
 </head>
 <body data-tab="watch">
 
@@ -45,6 +45,7 @@
     <a href="/portfolio" data-go="port">Portfolio</a>
   </nav>
   <div class="top-end">
+    <a class="tsup" href="#donate" id="topDonate">Support</a>
     <button type="button" class="tbtn" id="openSearch">Search<kbd>⌘K</kbd></button>
     <div class="seg cur" id="cur" role="group" aria-label="Currency"><button data-v="usd">USD</button><button data-v="eur">EUR</button><button data-v="btc">BTC</button></div>
     <span class="live" id="status" title="Live prices"><i></i><span id="statusText">Connecting</span></span>
@@ -129,6 +130,7 @@
     <p><b>Track the market. Not you.</b> No account, no cookies. Nothing about you leaves this device. <button type="button" class="link" id="footPriv">How</button></p>
     <p class="gl">Top 500 cap <span id="gCap">–</span> <span id="gCapChg"></span> · BTC dominance <span id="gBtc">–</span><span hidden><span id="gVol"></span><span id="gEth"></span><span id="gN"></span><span id="gZec"></span><span id="gZecChg"></span><span id="gZecBtc"></span></span></p>
     <p>Prices straight from the exchanges: <a href="https://www.binance.com" target="_blank" rel="noopener noreferrer">Binance</a> and <a href="https://www.kraken.com" target="_blank" rel="noopener noreferrer">Kraken</a>. Market cap and rank are calculated here from our own supply list, updated <span id="gSup">daily</span>. Part of <a href="/">Zectastic</a>, built around Zcash.</p>
+    <div class="donrow"><div><b>Free, no ads, no account.</b> <span>Kept going by shielded ZEC donations.</span></div><button type="button" class="go" id="openDonate">Donate ZEC</button></div>
     <div class="startrow"><span>App opens on</span><div class="seg" id="startOn" role="group" aria-label="Page the home-screen app opens on"><button data-v="last">Last used</button><button data-v="market">Market</button><button data-v="watch">Watchlist</button><button data-v="port">Portfolio</button></div></div>
     <button type="button" id="gPriv" hidden></button><button type="button" id="openPrivacy" hidden></button>
   </footer>

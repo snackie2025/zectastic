@@ -155,6 +155,8 @@
   .zh .navlinks a:hover, .zh .navlinks a[aria-current]{color:#F2F2EF;}
   .zh .navlinks > a{color:#FF5A1F;}
   .zh .navlinks > a:hover{color:#FF8352;}
+  .zh .navlinks > a.sup{color:#3DDC97; white-space:nowrap;} .zh .navlinks > a.sup:hover{color:#7FF0BE;}
+  @media(max-width:420px){.zh .navlinks{gap:16px !important;}}
   .zh .nb{position:relative;}
   .zh .nb > button{display:flex; align-items:center; gap:6px; padding:8px 0; background:none; border:0; border-radius:0; color:#9C9EA3; font:inherit; cursor:pointer; transition:color .15s;}
   .zh .nb > button i{font-style:normal; font-size:10px; transition:transform .15s;}
@@ -335,6 +337,7 @@
         </div>
       </div>
       <a href="/captastic">Captastic</a>
+      <a class="sup" href="/#donate">◈ Support</a>
     </nav>
     <div class="nav-right">
       <button class="radio-btn" id="radioBtn" type="button" aria-pressed="false" title="Zectastic Radio"><span class="icon" id="radioIcon">▶</span> <span id="radioLabel">Radio</span></button>
@@ -510,6 +513,7 @@
     <div class="zf-col">
       <h4>Fine print</h4>
       <p>Educational only. Not financial advice. Not affiliated with the Electric Coin Company or the Zcash Foundation.</p>
+      <a href="/#donate">Donate ZEC</a>
       <a href="/privacy">Privacy</a>
       
     </div>
