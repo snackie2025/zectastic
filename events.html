@@ -111,6 +111,8 @@ h1,.month h2,.when,.chip,.tag,.count,.row b,#q,.safe h2,.ev h3{font-family:var(-
   .zh .navlinks a:hover, .zh .navlinks a[aria-current]{color:#F2F2EF;}
   .zh .navlinks > a{color:#FF5A1F;}
   .zh .navlinks > a:hover{color:#FF8352;}
+  .zh .navlinks > a.sup{color:#3DDC97; white-space:nowrap;} .zh .navlinks > a.sup:hover{color:#7FF0BE;}
+  @media(max-width:420px){.zh .navlinks{gap:16px !important;}}
   .zh .nb{position:relative;}
   .zh .nb > button{display:flex; align-items:center; gap:6px; padding:8px 0; background:none; border:0; border-radius:0; color:#9C9EA3; font:inherit; cursor:pointer; transition:color .15s;}
   .zh .nb > button i{font-style:normal; font-size:10px; transition:transform .15s;}
@@ -229,6 +231,7 @@ h1,.month h2,.when,.chip,.tag,.count,.row b,#q,.safe h2,.ev h3{font-family:var(-
         </div>
       </div>
       <a href="/captastic">Captastic</a>
+      <a class="sup" href="/#donate">◈ Support</a>
     </nav>
   </div>
 </header>
@@ -343,6 +346,7 @@ h1,.month h2,.when,.chip,.tag,.count,.row b,#q,.safe h2,.ev h3{font-family:var(-
     <div class="zf-col">
       <h4>Fine print</h4>
       <p>Educational only. Not financial advice. Not affiliated with the Electric Coin Company or the Zcash Foundation.</p>
+      <a href="/#donate">Donate ZEC</a>
       <a href="/privacy">Privacy</a>
       
     </div>
@@ -357,7 +361,7 @@ h1,.month h2,.when,.chip,.tag,.count,.row b,#q,.safe h2,.ev h3{font-family:var(-
    check: true = sources disagree, shows a "verify dates" note.
    region: Europe | Americas | Asia | Middle East | Online
    focus:  Zcash | Privacy | Bitcoin | Ethereum | Solana | General            */
-var CHECKED = "2026-11-29";
+var CHECKED = "2026-12-06";
 var EVENTS = [
  {name:"Plan ₿ Forum", start:"2026-10-23", end:"2026-10-24", city:"Lugano", country:"Switzerland", region:"Europe", focus:"Bitcoin",
   desc:"Two days on Bitcoin adoption by cities and states, financial freedom and free speech, hosted by the city of Lugano.", url:"https://planb.lugano.ch/"},
@@ -373,8 +377,8 @@ var EVENTS = [
   desc:"Talks and workshops in the historic centre on national adoption, education, mining and self-custody.", url:"https://bitcoinhistorico.com/"},
  {name:"Solana Breakpoint", start:"2026-11-15", end:"2026-11-17", city:"London", country:"United Kingdom", region:"Europe", focus:"Solana",
   desc:"Solana's yearly conference, in London for the first time. Stablecoins, payments and tokenised assets.", url:"https://solana.com/breakpoint"},
- {name:"Bitcoin MENA", start:"2026-12-08", end:"2026-12-09", check:true, city:"Abu Dhabi", country:"UAE", region:"Middle East", focus:"Bitcoin",
-  desc:"The largest Bitcoin conference in the Middle East. Some listings show 7–8 December.", url:"https://mena.b.tc/"},
+ {name:"Bitcoin MENA", start:"2026-12-08", end:"2026-12-09", city:"Abu Dhabi", country:"UAE", region:"Middle East", focus:"Bitcoin",
+  desc:"The largest Bitcoin conference in the Middle East, at the ADNEC Centre.", url:"https://mena.b.tc/"},
  {name:"CfC St. Moritz", start:"2027-01-13", end:"2027-01-15", city:"St. Moritz", country:"Switzerland", region:"Europe", focus:"General",
   desc:"Small, invite-style gathering of founders and investors in the Alps. Finance, crypto and technology.", url:"https://cfc-stmoritz.com/"},
  {name:"Consensus Hong Kong", start:"2027-02-01", end:"2027-02-28", tbc:true, city:"Hong Kong", country:"China", region:"Asia", focus:"General",

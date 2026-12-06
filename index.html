@@ -250,6 +250,8 @@
   .zh .navlinks a:hover, .zh .navlinks a[aria-current]{color:#F2F2EF;}
   .zh .navlinks > a{color:#FF5A1F;}
   .zh .navlinks > a:hover{color:#FF8352;}
+  .zh .navlinks > a.sup{color:#3DDC97; white-space:nowrap;} .zh .navlinks > a.sup:hover{color:#7FF0BE;}
+  @media(max-width:420px){.zh .navlinks{gap:16px !important;}}
   .zh .nb{position:relative;}
   .zh .nb > button{display:flex; align-items:center; gap:6px; padding:8px 0; background:none; border:0; border-radius:0; color:#9C9EA3; font:inherit; cursor:pointer; transition:color .15s;}
   .zh .nb > button i{font-style:normal; font-size:10px; transition:transform .15s;}
@@ -358,6 +360,22 @@
   .radio-skip{min-width:38px; justify-content:center; padding:0 12px !important;}
   .radio-skip[hidden]{display:none !important;}
   /* ==== END RADIO CONTROLS ==== */
+
+  /* DONATE */
+  #donate{border-bottom:none; border-top:1px solid var(--line);}
+  #donate h2 .z{color:var(--gold);}
+  .dn{display:grid; gap:28px; align-items:start; background:var(--bg-raised); border:1px solid var(--line); border-radius:18px; padding:24px;}
+  @media(min-width:760px){.dn{grid-template-columns:240px 1fr; gap:40px; padding:32px;}}
+  .dn-qr{display:block; width:100%; max-width:240px; aspect-ratio:1; border-radius:12px; background:#F2F0EA; margin:0 auto;}
+  .dn-qr img{display:block; width:100%; height:100%; border-radius:12px;}
+  .dn-k{font-family:var(--mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--muted); margin-bottom:8px;}
+  .dn-addr{font-family:var(--mono); font-size:13px; line-height:1.55; word-break:break-all; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:14px 16px; user-select:all;}
+  .dn-acts{display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 22px;}
+  .dn-acts .btn, .dn-acts .btn-ghost{font-size:12px; padding:12px 20px; text-decoration:none;}
+  .dn-pts{list-style:none; display:grid; gap:10px; color:var(--muted); font-size:15px;}
+  .dn-pts li{padding-left:22px; position:relative;}
+  .dn-pts li::before{content:'◈'; position:absolute; left:0; color:var(--teal); font-size:12px; top:3px;}
+  .dn-pts b{color:var(--text); font-weight:600;}
 </style>
 </head>
 <body>
@@ -417,6 +435,7 @@
         </div>
       </div>
       <a href="/captastic">Captastic</a>
+      <a class="sup" href="/#donate">◈ Support</a>
     </nav>
     <!-- Homepage only: radio and live ZEC price -->
     <div class="nav-right">
@@ -649,6 +668,31 @@
   </div>
 </section>
 
+<!-- DONATE -->
+<section id="donate">
+  <div class="wrap">
+    <div class="eyebrow">◈ Support</div>
+    <h2>Keep it free. <span class="z">Keep it shielded.</span></h2>
+    <p class="lede">Zectastic and Captastic have no ads, no accounts and no trackers. They run on donations in shielded ZEC. We can't see who sent what, and that's the point.</p>
+    <div class="dn">
+      <div class="dn-qr"><img src="/zec-donate.svg" width="240" height="240" alt="QR code of the Zectastic donation address"></div>
+      <div>
+        <div class="dn-k">Shielded ZEC address</div>
+        <div class="dn-addr" id="dnAddr">u1r4t0sa46kv38nw6822qnjzc6xs6mspjwz0rr72wgtk6er20zv25uk04uvnheu6yapdv8k966mlc9x74auxevt2mk4yyuw9xk8mztdps0yhq3ykf69d234kqh0wdhqncm8ejklkptvx0umj8sdenzxkj6xgwlnlcmcjnumlcprudrg0v9</div>
+        <div class="dn-acts">
+          <button type="button" class="btn" id="dnCopy">Copy address</button>
+          <a class="btn-ghost" href="zcash:u1r4t0sa46kv38nw6822qnjzc6xs6mspjwz0rr72wgtk6er20zv25uk04uvnheu6yapdv8k966mlc9x74auxevt2mk4yyuw9xk8mztdps0yhq3ykf69d234kqh0wdhqncm8ejklkptvx0umj8sdenzxkj6xgwlnlcmcjnumlcprudrg0v9">Open in wallet</a>
+        </div>
+        <ul class="dn-pts">
+          <li><b>Scan or copy</b> in a shielded Zcash wallet. New to wallets? <a href="/learn#wallets">Pick one here</a>.</li>
+          <li><b>Any amount helps.</b> Donations keep both sites free and pay for new tools.</li>
+          <li><b>Private by design.</b> Sent from a shielded wallet, the amount, the sender and the memo stay hidden. No thank-you list, no names.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <footer class="zf">
   <div class="zf-quote">
     <p>Read the network. <i>Leave no trace.</i></p>
@@ -677,6 +721,7 @@
     <div class="zf-col">
       <h4>Fine print</h4>
       <p>Educational only. Not financial advice. Not affiliated with the Electric Coin Company or the Zcash Foundation.</p>
+      <a href="#donate">Donate ZEC</a>
       <a href="/privacy">Privacy</a>
       <a href="#" id="footCookieSettings">Cookie settings</a>
     </div>
@@ -1256,6 +1301,18 @@ fetch("https://api.kraken.com/0/public/OHLC?pair=ZECUSD&interval=10080").then(r=
   }
   art(); addEventListener('resize', art);
 })();
+</script>
+<script>
+  // ---- Donate: copy the address ----
+  (function(){
+    var b = document.getElementById('dnCopy'); if(!b) return;
+    b.addEventListener('click', function(){
+      var a = document.getElementById('dnAddr').textContent.trim();
+      function done(){ b.textContent = 'Copied ✓'; setTimeout(function(){ b.textContent = 'Copy address'; }, 1800); }
+      if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a).then(done, fallback); else fallback();
+      function fallback(){ var r = document.createRange(); r.selectNodeContents(document.getElementById('dnAddr')); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); try{ document.execCommand('copy'); done(); }catch(e){ b.textContent = 'Select and copy'; } }
+    });
+  })();
 </script>
 </body>
 </html>

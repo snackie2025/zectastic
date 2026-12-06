@@ -103,6 +103,8 @@
   .zh .navlinks a:hover, .zh .navlinks a[aria-current]{color:#F2F2EF;}
   .zh .navlinks > a{color:#FF5A1F;}
   .zh .navlinks > a:hover{color:#FF8352;}
+  .zh .navlinks > a.sup{color:#3DDC97; white-space:nowrap;} .zh .navlinks > a.sup:hover{color:#7FF0BE;}
+  @media(max-width:420px){.zh .navlinks{gap:16px !important;}}
   .zh .nb{position:relative;}
   .zh .nb > button{display:flex; align-items:center; gap:6px; padding:8px 0; background:none; border:0; border-radius:0; color:#9C9EA3; font:inherit; cursor:pointer; transition:color .15s;}
   .zh .nb > button i{font-style:normal; font-size:10px; transition:transform .15s;}
@@ -222,6 +224,7 @@
         </div>
       </div>
       <a href="/captastic">Captastic</a>
+      <a class="sup" href="/#donate">◈ Support</a>
     </nav>
   </div>
 </header>
@@ -280,7 +283,7 @@
     <div class="eyebrow">◈ Privacy</div>
     <h1>What Zectastic and Captastic do and don't do with your data</h1>
     <p class="lede">Short version: there's no account, no wallet connection, and nothing to sell. Anything you save, such as a watchlist or a portfolio, stays in your own browser. Most of what you see is fetched live from other people's public feeds, and this page explains exactly which ones, and what they can see.</p>
-    <div class="updated">Last updated November 2026</div>
+    <div class="updated">Last updated December 2026</div>
   </div>
 </section>
 
@@ -290,7 +293,7 @@
     <ul class="quick-list">
       <li><span class="mark">→</span> Zectastic doesn't have user accounts, doesn't ask for a wallet address, and doesn't run analytics or advertising trackers.</li>
       <li><span class="mark">→</span> A few things are stored locally in your browser: your cookie choice, and, if you use them, your Captastic settings, watchlist and portfolio and your game progress. None of it is sent to us or to anyone else, and nothing here is sold or shared.</li>
-      <li><span class="mark">→</span> Live prices, supply, rankings and shielded-pool numbers come from third-party services (mainly CoinGecko, Binance, Kraken and zkp.baby) that your browser talks to directly. Their own privacy practices are outside our control, and linked below.</li>
+      <li><span class="mark">→</span> Live prices, supply, rankings and shielded-pool numbers come from third-party services (mainly Binance, Kraken, CoinGecko and zkp.baby) that your browser talks to directly. Their own privacy practices are outside our control, and linked below.</li>
       <li><span class="mark">→</span> Fonts are served from this site itself, and pages tell other sites nothing about which page you came from.</li>
       <li><span class="mark">→</span> The ZEC Map connects your browser to several exchanges at once while it is open, to show their public trades.</li>
       <li><span class="mark">→</span> Playing the radio asks radio-browser.info, an open directory of internet radio, for stations in the style you picked, then connects to that station's stream. Both can see your IP address, same as any internet radio. Nothing is contacted until you press play.</li>
@@ -307,7 +310,8 @@
       <li>Your Captastic settings: the currency, time period and layout you last chose, and whether you hid your portfolio amounts.</li>
       <li>Your Captastic watchlist: the list of projects you marked.</li>
       <li>Your Captastic portfolios (up to three): the names you gave them, and the projects and amounts you typed in.</li>
-      <li>A copy of the public top 100 list, so Captastic opens quickly and keeps working when the ranking service is busy.</li>
+      <li>A copy of Captastic's public coin list and Kraken's list of markets, so Captastic opens quickly.</li>
+      <li>Which page the Captastic home-screen app opens on.</li>
       <li>Your game progress: the callsign you chose, your best score and level, and whether you have already seen the intro.</li>
       <li>The radio style you picked last.</li>
       <li>Your Card Duel collection: which cards you have unlocked, and the day you last unlocked one.</li>
@@ -328,7 +332,7 @@
         <div class="cell">Their policy</div>
       </div>
       <div class="service-row">
-        <div class="cell"><div class="name">CoinGecko</div><p>Live ZEC price, market cap, supply figures, the flippening leaderboard, and Captastic's top 100 ranking and project logos.</p></div>
+        <div class="cell"><div class="name">CoinGecko</div><p>Live ZEC price, market cap, supply figures and the flippening leaderboard. Captastic no longer asks CoinGecko anything from your browser.</p></div>
         <div class="cell"><p>Public API, called directly from your browser every one to two minutes while a page is open.</p></div>
         <div class="cell"><p><a href="https://www.coingecko.com/en/privacy" target="_blank" rel="noopener">coingecko.com/privacy</a></p></div>
       </div>
@@ -343,7 +347,7 @@
         <div class="cell"><p><a href="https://dexscreener.com" target="_blank" rel="noopener">dexscreener.com</a></p></div>
       </div>
       <div class="service-row">
-        <div class="cell"><div class="name">Kraken</div><p>The ZEC price on the homepage, buys on the ZEC Map, and prices for stocks you add to the Captastic portfolio.</p></div>
+        <div class="cell"><div class="name">Kraken</div><p>The ZEC price on the homepage, buys on the ZEC Map, and Captastic's second price source and charts for coins Binance doesn't list, plus prices for stocks you add to the portfolio.</p></div>
         <div class="cell"><p>A live public price stream, opened directly from your browser while one of those pages is open.</p></div>
         <div class="cell"><p><a href="https://www.kraken.com" target="_blank" rel="noopener">kraken.com</a></p></div>
       </div>
@@ -384,7 +388,7 @@
 <section>
   <div class="wrap">
     <h2><span class="icon">◈</span> Captastic: top 100, watchlist and portfolio</h2>
-    <p>Captastic shows the top 100 projects by market cap, and its portfolio can hold projects ranked up to 500. The ranking, supply figures and logos come from CoinGecko, and live prices and chart history come from Binance, both fetched directly by your browser.</p>
+    <p>Captastic shows the top 100 coins by market cap, leaving out stablecoins, wrapped and staked tokens, and its portfolio can hold coins ranked up to 500. Live prices and chart history come straight from the exchanges, Binance and Kraken. Market cap and rank are worked out in your browser: live price times circulating supply. The supply list comes from zectastic.com itself and is refreshed once a day by a small automatic job on GitHub, so your browser never contacts a ranking service.</p>
     <p><strong>Your watchlist and portfolio never leave your browser.</strong> The projects you mark and the amounts you type in are saved on your own device only. There is no account, and nothing is uploaded.</p>
     <p>For projects in the top 500, the portfolio page asks the price services for the same general data whatever you hold, so they can't tell from its requests which projects are in your portfolio or how much you have. The one exception is a token you add yourself by its contract address: its price is requested by that address from DexScreener, which can then see which token your browser asks about, though never how much of it you hold. Stocks you add as $TICKER are priced from Kraken's tokenized stocks with one request for all of Kraken's prices, the same for every visitor, so Kraken can't tell which stocks you hold either. The watchlist page loads chart history for the projects on your list, so Binance can see which projects' charts your browser asks for, as it would if you looked them up there.</p>
     <p>"Save backup file" writes your holdings to a file on your own device, and "Restore backup" reads that file back. The file goes nowhere else. Because nothing is stored online, your watchlist and portfolio don't follow you to another browser or device, and clearing your browser data removes them.</p>
@@ -436,6 +440,7 @@
   <div class="wrap">
     <h2><span class="icon">◈</span> No wallets, no addresses</h2>
     <p>Zectastic never asks you to connect a wallet, paste an address, or sign anything. Nothing on this site can see your ZEC balance, your transaction history, or which pool your funds sit in. The Captastic portfolio only knows the amounts you type in by hand, and keeps them in your browser. If you're ever asked to connect a wallet on a page claiming to be Zectastic, that page isn't us.</p>
+    <p><strong>Donations.</strong> The <a href="/#donate">donation address</a> is a shielded Zcash address. Sent from a shielded wallet, we can't see who donated, from where, or anything else about the sender. We keep no list of donors and never publish names. The address and its QR code are part of the page itself, so showing them contacts no one.</p>
   </div>
 </section>
 
@@ -481,6 +486,7 @@
     <div class="zf-col">
       <h4>Fine print</h4>
       <p>Educational only. Not financial advice. Not affiliated with the Electric Coin Company or the Zcash Foundation.</p>
+      <a href="/#donate">Donate ZEC</a>
       <a href="/privacy">Privacy</a>
       
     </div>
