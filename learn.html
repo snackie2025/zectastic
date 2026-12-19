@@ -112,12 +112,15 @@
   /* HOW: concepts + timeline */
   .concept-row{display:grid; gap:16px;}
   @media(min-width:700px){.concept-row{grid-template-columns:1fr 1fr;}}
+  @media(min-width:980px){.concept-row{grid-template-columns:repeat(3,1fr);}}
   .concept-box{border:1px solid var(--line); padding:20px;}
   .concept-box.t{border-color:rgba(255,77,109,0.35);}
   .concept-box.z{border-color:rgba(61,220,151,0.35);}
   .concept-box .addr-tag{font-family:var(--mono); font-size:11px; padding:2px 8px; border-radius:2px; display:inline-block; margin-bottom:10px;}
   .concept-box.t .addr-tag{background:rgba(255,77,109,0.12); color:var(--exposed);}
   .concept-box.z .addr-tag{background:rgba(61,220,151,0.12); color:var(--teal);}
+  .concept-box.q{border-color:rgba(244,183,40,0.35);}
+  .concept-box.q .addr-tag{background:rgba(244,183,40,0.12); color:#F4B728;}
   .concept-box code{font-family:var(--mono); font-size:12px; color:var(--muted); display:block; margin-bottom:10px; word-break:break-all;}
   .concept-box p{color:var(--muted); font-size:14px;}
   .timeline{border-left:2px solid var(--line); margin-left:8px; margin-top:20px;}
@@ -408,10 +411,11 @@
   <div class="wrap">
     <div class="eyebrow">◈ Learn</div>
     <h1>Zcash, <span class="z">explained</span></h1>
-    <p class="lede">Why it exists, how shielding works, what using it looks like day to day, and where the supply stands.</p>
+    <p class="lede">Why it exists, how shielding works, what the NU8 quantum upgrade changed, what using it looks like day to day, and where the supply stands.</p>
     <nav class="jump" aria-label="On this page">
       <a href="#why">Why Zcash</a>
       <a href="#how">How it works</a>
+      <a href="#quantum">Quantum &amp; NU8</a>
       <a href="#ux">Using Zcash</a>
       <a href="#wallets">Wallets</a>
       <a href="#buy">Where to buy</a>
@@ -482,7 +486,7 @@
 <section id="how">
   <div class="wrap">
     <div class="eyebrow">◈ How Zcash Works</div>
-    <h2>Zero-knowledge proofs, two address types, one active pool</h2>
+    <h2>Zero-knowledge proofs, three address types, one active pool</h2>
     <p class="lede">Zcash uses zk-SNARKs, succinct zero-knowledge proofs, so the network can verify a shielded transaction is legitimate (right amount, no double-spend, sender actually authorized it) without ever seeing who sent what to whom.</p>
 
     <div class="concept-row">
@@ -495,6 +499,11 @@
         <span class="addr-tag">Shielded · unified address</span>
         <code>u1AbC...k7M</code>
         <p>Today's default address format, starting with <strong>u1</strong>. A unified address bundles a shielded receiver behind one address. Amount, sender, and receiver stay encrypted, with only proof that a valid transaction happened recorded on-chain.</p>
+      </div>
+      <div class="concept-box q">
+        <span class="addr-tag">Post-quantum · Bonsai address</span>
+        <code>tu…</code>
+        <p>New since NU8, reached through a unified address starting with <strong>tu</strong>. Signed with Bonsai, so it holds up against future quantum computers. Still transparent: balance and history stay public.</p>
       </div>
     </div>
 
@@ -513,24 +522,62 @@
       <div class="tl-item closed-pool" data-n="02">
         <details>
           <summary>
-            <h3>Sapling <span class="tl-year">2018</span> <span class="tl-status closed">Closed</span></h3>
+            <h3>Sapling <span class="tl-year">2018</span> <span class="tl-status closed">Exit-only</span></h3>
             <span class="pool-plus">+</span>
           </summary>
-          <p>Made proof generation fast enough for mobile wallets for the first time. Superseded by Orchard in 2022. Existing Sapling balances still live on-chain, but developers now urge holders to move them to Ironwood before the pool is wound down, just like Sprout was.</p>
+          <p>Made proof generation fast enough for mobile wallets for the first time. Superseded by Orchard in 2022, and closed to new deposits by NU8 on 17 December 2026. Coins already in Sapling can still be spent and moved out, but nothing new can go in. Move them to Ironwood when you can.</p>
         </details>
       </div>
       <div class="tl-item closed-pool" data-n="03">
         <details>
           <summary>
-            <h3>Orchard <span class="tl-year">2022</span> <span class="tl-status closed">Closed</span></h3>
+            <h3>Orchard <span class="tl-year">2022</span> <span class="tl-status closed">Sealed</span></h3>
             <span class="pool-plus">+</span>
           </summary>
-          <p>Introduced Halo Arc, removing the need for a trusted setup entirely, and became Zcash's main shielded pool. Closed to new deposits in mid-2026 after a flaw in its proof circuit was disclosed.</p>
+          <p>Introduced Halo 2, removing the need for a trusted setup entirely, and became Zcash's main shielded pool. Sealed by the Ironwood upgrade on 28 July 2026 after a flaw in its proof circuit was found: its coins can now only leave, through the turnstile into Ironwood.</p>
         </details>
       </div>
       <div class="tl-item" data-n="04">
         <h3>Ironwood <span class="tl-year">NU6.3, 2026</span> <span class="tl-status active">Active</span></h3>
-        <p>The pool in use today, and the reason for that continuous line above: a formally verified circuit backed by more than 2,700 machine-checked theorems, plus a quantum-resilient design. Orchard was sealed behind a turnstile, an accounting rule that limits withdrawals to what was verifiably deposited, so a compromised pool can never be used to create coins that were never there. Anyone still holding funds in Orchard needs to move them across manually, since nothing migrates on its own.</p>
+        <p>The pool in use today, and the reason for that continuous line above: a formally verified circuit backed by more than 2,700 machine-checked theorems, plus a quantum-recoverable design. Orchard was sealed behind a turnstile, an accounting rule that limits withdrawals to what was verifiably deposited, so a compromised pool can never be used to create coins that were never there. Anyone still holding funds in Orchard needs to move them across manually, since nothing migrates on its own.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUANTUM / NU8 -->
+<section id="quantum">
+  <div class="wrap">
+    <div class="eyebrow">◈ Quantum · NU8</div>
+    <h2>First quantum defenses, live since 17 December 2026</h2>
+    <p class="lede">Quantum computers that can break today's signatures don't exist yet, but coins on a public ledger wait patiently. The NU8 upgrade activated at block 3,685,000 and starts the move to cryptography built to survive them.</p>
+
+    <div class="card-grid">
+      <div class="why-card">
+        <div class="icon">◈</div>
+        <h3>Bonsai addresses</h3>
+        <p>Transparent ZEC can now sit at a post-quantum address, spent with Bonsai, a signature built only from hash functions. Still transparent, so still public. Moving is optional and has no deadline.</p>
+      </div>
+      <div class="why-card">
+        <div class="icon">◈</div>
+        <h3>Sapling closes</h3>
+        <p>No new ZEC can enter the Sapling pool. Coins already there can still be spent and moved out, so Ironwood is now the only shielded pool you can deposit into.</p>
+      </div>
+      <div class="why-card">
+        <div class="icon">◈</div>
+        <h3>Clearer transactions</h3>
+        <p>A new transaction format (v7) states its fee openly. A transaction can also remove ZEC from circulation, to be paid out again through future block rewards.</p>
+      </div>
+    </div>
+
+    <div class="mv-row">
+      <div class="mv-box">
+        <span class="mv-tag">What to do</span>
+        <p><strong>Shielded in Ironwood?</strong> Nothing. Ironwood was built to be quantum-recoverable: if the threat ever becomes real, the pool can be paused and its coins moved to a safe successor.<br><br><strong>Still in Sapling or Orchard?</strong> Move it to Ironwood when you can.<br><br><strong>Transparent ZEC?</strong> Shielding it gives you privacy and Ironwood's safety net. A Bonsai address gives quantum-safe signatures, but everyone can still see the balance.</p>
+      </div>
+      <div class="mv-box">
+        <span class="mv-tag">What comes next</span>
+        <p>NU8 is deliberately limited to the first, urgent steps. A fully post-quantum shielded pool is the next big piece of work, targeted for 2027, with no activation date set yet.<br><br>NU8 also moves the 8% block-reward stream that went to Zcash Community Grants into the protocol's lockbox fund (ZIP 1018).<br><br>Wallets add Bonsai support at their own pace, so check yours before you rely on it.</p>
       </div>
     </div>
   </div>
@@ -554,14 +601,14 @@
         <div class="num">02</div>
         <div>
           <h3>Choose the address type on purpose</h3>
-          <p>Send to a unified address (starting with u1) to keep the amount and both parties hidden. Send to a t-address only when you need a public record, like an exchange deposit that requires one.</p>
+          <p>Send to a unified address (starting with u1) to keep the amount and both parties hidden. Send to a t-address only when you need a public record, like an exchange deposit that requires one. Holding transparent ZEC for the long run? A Bonsai address (tu…) makes it quantum-safe, but shielding it also makes it private.</p>
         </div>
       </div>
       <div class="ux-step">
         <div class="num">03</div>
         <div>
           <h3>Migrate old shielded funds</h3>
-          <p>ZEC left in the retired Orchard or Sapling pools doesn't move to Ironwood by itself. It has to be actively sent across by the holder, wallet, or exchange holding it. Don't wait: Sprout funds that were never moved became unspendable with NU7.</p>
+          <p>ZEC left in the sealed Orchard pool or in Sapling, closed to new deposits since NU8, doesn't move to Ironwood by itself. It has to be actively sent across by the holder, wallet, or exchange holding it. Don't wait: Sprout funds that were never moved became unspendable with NU7.</p>
         </div>
       </div>
       <div class="ux-step">
