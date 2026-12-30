@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
 <!-- Security rule: this page may only load code, images and data from the addresses listed here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'sha256-J5RFmwyqPNKXyecbNC8Wy0jAM+F+egyxCn6r9vKkJhE=' 'sha256-7VIUgvLFoSDaHp8BdZQqVLZh96glnf9GEZ1rIHTrHkk=' 'sha256-/SOMJqR9OwoaP50CU3T5s41oBCcphrYdMfzFy8OVa/w=' 'sha256-bn3D0nIAgrCGqAbhLfJlY2zhvrpiB1CG2Nn4IU8kb08=' 'sha256-IywdDw3KJmZgoj8V1lEAnIwNRqO3KaF/LKpK4b9Crys=' 'sha256-3zEMjdXU9Qs9JNozzsqwmfotaJ3Y/Y6iJRgDGmKMBMY=' 'sha256-1jVqt5Z1v3IG4GcclhzXi9fStPfZv1Y5HeOJHh5/xxY=' 'sha256-Zq3TOFxhrhu45nTA5TEuBkMvCf/+URAmTTrFTtAlzvw='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://api.coingecko.com https://api.kraken.com wss://ws.kraken.com wss://stream.binance.com:9443 wss://ws.okx.com:8443 wss://stream.bybit.com wss://ws-feed.exchange.coinbase.com https://api.zecblock.com https://api.mainnet.cipherscan.app https://*.api.radio-browser.info; media-src https: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'sha256-J5RFmwyqPNKXyecbNC8Wy0jAM+F+egyxCn6r9vKkJhE=' 'sha256-7VIUgvLFoSDaHp8BdZQqVLZh96glnf9GEZ1rIHTrHkk=' 'sha256-/SOMJqR9OwoaP50CU3T5s41oBCcphrYdMfzFy8OVa/w=' 'sha256-bn3D0nIAgrCGqAbhLfJlY2zhvrpiB1CG2Nn4IU8kb08=' 'sha256-IywdDw3KJmZgoj8V1lEAnIwNRqO3KaF/LKpK4b9Crys=' 'sha256-3zEMjdXU9Qs9JNozzsqwmfotaJ3Y/Y6iJRgDGmKMBMY=' 'sha256-1jVqt5Z1v3IG4GcclhzXi9fStPfZv1Y5HeOJHh5/xxY=' 'sha256-71AvkQjTzVH9mkwKXdfTHlpdOZOZdmRsmesK+RBpl70=' 'sha256-Zq3TOFxhrhu45nTA5TEuBkMvCf/+URAmTTrFTtAlzvw='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://api.coingecko.com https://api.kraken.com wss://ws.kraken.com wss://stream.binance.com:9443 wss://ws.okx.com:8443 wss://stream.bybit.com wss://ws-feed.exchange.coinbase.com https://api.zecblock.com https://api.mainnet.cipherscan.app https://*.api.radio-browser.info; media-src https: data:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Zectastic · ZEC Live Tracker</title>
 <meta name="description" content="Live Zcash price, a world map of ZEC buys, the flippening and how to use Zcash. No account, no tracking.">
@@ -325,6 +325,9 @@
   @media(max-width:900px){.sw-hero{padding:0 0 56px;} .sw-hero canvas{position:relative; right:auto; order:-1; width:100%; height:300px; margin-bottom:-12px;}}
   .sw-copy{position:relative; z-index:2; width:100%;}
   .sw-copy > *{max-width:760px;}
+  .sw-note{display:inline-block; margin-bottom:14px; padding:8px 14px; border:1px solid rgba(244,183,40,.45); border-radius:999px; background:rgba(244,183,40,.08); color:#F4B728; font:500 13px 'DM Mono',monospace; text-decoration:none; line-height:1.4;}
+  .sw-note:hover{background:rgba(244,183,40,.16);}
+  .sw-note[hidden]{display:none;}
   .sw-live{display:inline-flex; align-items:center; gap:10px; font:500 13px 'DM Mono',monospace; color:#9C9EA3;}
   .sw-live::before{content:""; width:8px; height:8px; border-radius:50%; background:#FF5A1F; box-shadow:0 0 12px #FF5A1F; animation:pulse 1.4s infinite;}
   .sw-copy h1{margin:18px 0 0; max-width:11ch;}
@@ -500,6 +503,7 @@
 <section class="sw-hero" id="top">
   <canvas id="globe" aria-hidden="true"></canvas>
   <div class="wrap sw-copy">
+    <a class="sw-note" id="saplingNote" href="/learn#quantum" data-until="2027-01-12">Still have ZEC in Sapling (zs…)? A proposed pause could freeze it from 12 January. Move it to Ironwood →</a>
     <span class="sw-live">Every flare is a live ZEC buy</span>
     <h1>The world is buying <i>privacy.</i></h1>
     <p>Live Zcash data, a world map of buys, a what-if machine and games. The dark patch on the globe is the shielded zone: real activity, no locations.</p>
@@ -654,7 +658,7 @@
           <div class="legend-item"><span class="swatch" style="background:var(--exposed)"></span> Transparent, <span id="t-pct">70.8%</span>. Balances are public, Bitcoin-style.</div>
           <div class="legend-item"><span class="swatch" style="background:var(--teal)"></span> Shielded, <span id="z-pct">29.2%</span>. Amounts and parties stay hidden.</div>
         </div>
-        <div class="snapshot-note">Snapshot from late November 2026: about 4.28M ZEC in Ironwood, close to 88% of all shielded ZEC. For the current number, see <a href="/learn#ironwood">the live dashboard</a>.</div>
+        <div class="snapshot-note">Snapshot from late December 2026: about 4.42M ZEC in Ironwood, around 26% of all ZEC. For the current number, see <a href="/learn#ironwood">the live dashboard</a>.</div>
       </div>
     </div>
 
@@ -1383,6 +1387,10 @@ fetch("https://api.kraken.com/0/public/OHLC?pair=ZECUSD&interval=10080").then(r=
   })();
   poll(); setInterval(poll, 30000);
 })();
+</script>
+<script>
+  // ---- Sapling notice: hides itself once its date has passed ----
+  (function(){ var n = document.getElementById('saplingNote'); if(n && new Date() >= new Date(n.dataset.until + 'T00:00:00Z')) n.hidden = true; })();
 </script>
 <script>
   // ---- Donate: copy the address ----

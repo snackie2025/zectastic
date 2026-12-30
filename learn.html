@@ -525,7 +525,7 @@
             <h3>Sapling <span class="tl-year">2018</span> <span class="tl-status closed">Exit-only</span></h3>
             <span class="pool-plus">+</span>
           </summary>
-          <p>Made proof generation fast enough for mobile wallets for the first time. Superseded by Orchard in 2022, and closed to new deposits by NU8 on 17 December 2026. Coins already in Sapling can still be spent and moved out, but nothing new can go in. Move them to Ironwood when you can.</p>
+          <p>Made proof generation fast enough for mobile wallets for the first time. Superseded by Orchard in 2022, and closed to new deposits by NU8 on 17 December 2026. Coins already in Sapling can still be moved out for now. Ten Zcash teams have proposed a soft fork that would pause all Sapling transactions, withdrawals included, from 12 January 2027 until a quantum-safe recovery path is ready. It isn't decided yet, but coins left behind would be frozen, not lost. Move them to Ironwood now.</p>
         </details>
       </div>
       <div class="tl-item closed-pool" data-n="03">
@@ -561,7 +561,7 @@
       <div class="why-card">
         <div class="icon">◈</div>
         <h3>Sapling closes</h3>
-        <p>No new ZEC can enter the Sapling pool. Coins already there can still be spent and moved out, so Ironwood is now the only shielded pool you can deposit into.</p>
+        <p>No new ZEC can enter the Sapling pool. Coins already there can still be moved out for now (see the proposed pause below), so Ironwood is now the only shielded pool you can deposit into.</p>
       </div>
       <div class="why-card">
         <div class="icon">◈</div>
@@ -573,11 +573,11 @@
     <div class="mv-row">
       <div class="mv-box">
         <span class="mv-tag">What to do</span>
-        <p><strong>Shielded in Ironwood?</strong> Nothing. Ironwood was built to be quantum-recoverable: if the threat ever becomes real, the pool can be paused and its coins moved to a safe successor.<br><br><strong>Still in Sapling or Orchard?</strong> Move it to Ironwood when you can.<br><br><strong>Transparent ZEC?</strong> Shielding it gives you privacy and Ironwood's safety net. A Bonsai address gives quantum-safe signatures, but everyone can still see the balance.</p>
+        <p><strong>Shielded in Ironwood?</strong> Nothing. Ironwood was built to be quantum-recoverable: if the threat ever becomes real, the pool can be paused and its coins moved to a safe successor.<br><br><strong>Still in Sapling (addresses starting with zs)?</strong> Move it to Ironwood now. A proposed pause would freeze Sapling from 12 January 2027, withdrawals included. Never give your recovery phrase to anyone offering to help.<br><br><strong>Still in Orchard?</strong> Move it to Ironwood when you can.<br><br><strong>Transparent ZEC?</strong> Shielding it gives you privacy and Ironwood's safety net. A Bonsai address gives quantum-safe signatures, but everyone can still see the balance.</p>
       </div>
       <div class="mv-box">
         <span class="mv-tag">What comes next</span>
-        <p>NU8 is deliberately limited to the first, urgent steps. A fully post-quantum shielded pool is the next big piece of work, targeted for 2027, with no activation date set yet.<br><br>NU8 also moves the 8% block-reward stream that went to Zcash Community Grants into the protocol's lockbox fund (ZIP 1018).<br><br>Wallets add Bonsai support at their own pace, so check yours before you rely on it.</p>
+        <p>NU8 is deliberately limited to the first, urgent steps. Next is Hinoki, a hash-based proof system built to resist quantum computers, planned for the NU9 upgrade around mid-January 2027 (no activation height set yet). It upgrades Ironwood in place, so nobody has to move to a new pool; older notes need a one-time key switch before they can be spent.<br><br>NU8 also moves the 8% block-reward stream that went to Zcash Community Grants into the protocol's lockbox fund (ZIP 1018).<br><br>Wallets add Bonsai support at their own pace, so check yours before you rely on it.</p>
       </div>
     </div>
   </div>
@@ -608,7 +608,7 @@
         <div class="num">03</div>
         <div>
           <h3>Migrate old shielded funds</h3>
-          <p>ZEC left in the sealed Orchard pool or in Sapling, closed to new deposits since NU8, doesn't move to Ironwood by itself. It has to be actively sent across by the holder, wallet, or exchange holding it. Don't wait: Sprout funds that were never moved became unspendable with NU7.</p>
+          <p>ZEC left in the sealed Orchard pool or in Sapling, closed to new deposits since NU8 and possibly paused from 12 January 2027, doesn't move to Ironwood by itself. It has to be actively sent across by the holder, wallet, or exchange holding it. Don't wait: Sprout funds that were never moved became unspendable with NU7.</p>
         </div>
       </div>
       <div class="ux-step">
