@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
 <!-- Security rule: this page may only load code, images and data from the addresses listed here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'sha256-bMmuUA72XCb29tP5jJxBv74AH4M71Ki2etj7I58MSE4=' 'sha256-7VIUgvLFoSDaHp8BdZQqVLZh96glnf9GEZ1rIHTrHkk=' 'sha256-/SOMJqR9OwoaP50CU3T5s41oBCcphrYdMfzFy8OVa/w=' 'sha256-aIC5skvWa7+aI/jEGSC4/wom93lgeJJb15hvOnll5rA=' 'sha256-b2kxc9z+FVoekskh+526OmSUE6kAVvfmaDP2XzUfcPc=' 'sha256-ggK84hT9dHhbIGg6xAdKw55gbboylGa8aNnhdOUUk38='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.coingecko.com; connect-src https://api.coingecko.com wss://ws.kraken.com https://*.api.radio-browser.info; media-src https: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'sha256-bMmuUA72XCb29tP5jJxBv74AH4M71Ki2etj7I58MSE4=' 'sha256-7VIUgvLFoSDaHp8BdZQqVLZh96glnf9GEZ1rIHTrHkk=' 'sha256-/SOMJqR9OwoaP50CU3T5s41oBCcphrYdMfzFy8OVa/w=' 'sha256-2A2J7kl1LJrg8NlqhdxGjS6vFULOHxoLXK/+K2izjwE=' 'sha256-b2kxc9z+FVoekskh+526OmSUE6kAVvfmaDP2XzUfcPc=' 'sha256-ggK84hT9dHhbIGg6xAdKw55gbboylGa8aNnhdOUUk38='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.coingecko.com; connect-src https://api.coingecko.com wss://ws.kraken.com https://*.api.radio-browser.info; media-src https: data:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Zcash Flippening Party · Zectastic</title>
 <!-- Preview card when this page is shared on X and other apps -->
@@ -734,8 +734,9 @@
     if (S.price == null || !S.circ || !S.coins.length) return;
     const zecCap = S.price * S.circ;
     const all = S.coins.filter(c => c.id !== 'zcash' && c.market_cap > 0);
-    const liveRank = all.filter(c => c.market_cap > zecCap).length + 1;
     const above = all.filter(c => c.market_cap > zecCap && (!S.realOnly || isRival(c))).sort((a, b) => b.market_cap - a.market_cap);
+    // With "Real coins only" on, ranks count real coins only (1, 2, 3 … no gaps), the same as Captastic
+    const liveRank = S.realOnly ? above.length + 1 : all.filter(c => c.market_cap > zecCap).length + 1;
 
     $('zecRank').textContent = '#' + liveRank;
     $('coinsToFlip').textContent = above.length;
@@ -774,7 +775,7 @@
       S.ids = ids;
       const rows = above.map((c, i) => `
         <div class="row" data-id="${esc(c.id)}" style="--i:${i}">
-          <div class="rk">#${Number(c.market_cap_rank) || ''}</div>
+          <div class="rk">#${S.realOnly ? i + 1 : (Number(c.market_cap_rank) || '')}</div>
           <img class="lg" src="${esc(safeImg(c.image))}" alt="" loading="lazy">
           <div style="min-width:0;"><div class="nm"><b>${esc(c.name)}</b><span>${esc(c.symbol)}</span></div><div class="bar"><i></i></div></div>
           <div class="rt"><div class="fp"></div><div class="gap"></div></div>

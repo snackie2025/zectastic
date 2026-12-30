@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
 <!-- Security rule: this page may only load code, images and data from the addresses listed here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'sha256-J5RFmwyqPNKXyecbNC8Wy0jAM+F+egyxCn6r9vKkJhE=' 'sha256-7VIUgvLFoSDaHp8BdZQqVLZh96glnf9GEZ1rIHTrHkk=' 'sha256-/SOMJqR9OwoaP50CU3T5s41oBCcphrYdMfzFy8OVa/w=' 'sha256-bn3D0nIAgrCGqAbhLfJlY2zhvrpiB1CG2Nn4IU8kb08=' 'sha256-IywdDw3KJmZgoj8V1lEAnIwNRqO3KaF/LKpK4b9Crys=' 'sha256-3zEMjdXU9Qs9JNozzsqwmfotaJ3Y/Y6iJRgDGmKMBMY=' 'sha256-1jVqt5Z1v3IG4GcclhzXi9fStPfZv1Y5HeOJHh5/xxY=' 'sha256-71AvkQjTzVH9mkwKXdfTHlpdOZOZdmRsmesK+RBpl70=' 'sha256-Zq3TOFxhrhu45nTA5TEuBkMvCf/+URAmTTrFTtAlzvw='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://api.coingecko.com https://api.kraken.com wss://ws.kraken.com wss://stream.binance.com:9443 wss://ws.okx.com:8443 wss://stream.bybit.com wss://ws-feed.exchange.coinbase.com https://api.zecblock.com https://api.mainnet.cipherscan.app https://*.api.radio-browser.info; media-src https: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'self'; script-src 'sha256-J5RFmwyqPNKXyecbNC8Wy0jAM+F+egyxCn6r9vKkJhE=' 'sha256-7VIUgvLFoSDaHp8BdZQqVLZh96glnf9GEZ1rIHTrHkk=' 'sha256-/SOMJqR9OwoaP50CU3T5s41oBCcphrYdMfzFy8OVa/w=' 'sha256-bn3D0nIAgrCGqAbhLfJlY2zhvrpiB1CG2Nn4IU8kb08=' 'sha256-OKeS4QXA9mDO2IbxQv80vBof6ik2tPpQi+wz/mVqVxs=' 'sha256-3zEMjdXU9Qs9JNozzsqwmfotaJ3Y/Y6iJRgDGmKMBMY=' 'sha256-1jVqt5Z1v3IG4GcclhzXi9fStPfZv1Y5HeOJHh5/xxY=' 'sha256-71AvkQjTzVH9mkwKXdfTHlpdOZOZdmRsmesK+RBpl70=' 'sha256-Zq3TOFxhrhu45nTA5TEuBkMvCf/+URAmTTrFTtAlzvw='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://api.coingecko.com https://api.kraken.com wss://ws.kraken.com wss://stream.binance.com:9443 wss://ws.okx.com:8443 wss://stream.bybit.com wss://ws-feed.exchange.coinbase.com https://api.zecblock.com https://api.mainnet.cipherscan.app https://*.api.radio-browser.info; media-src https: data:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Zectastic · ZEC Live Tracker</title>
 <meta name="description" content="Live Zcash price, a world map of ZEC buys, the flippening and how to use Zcash. No account, no tracking.">
@@ -538,7 +538,7 @@
         </div>
         <div class="substats">
           <span>ZEC/BTC <b id="zecbtc">—</b></span>
-          <span>RANK <b id="rank">#—</b></span>
+          <span title="CoinGecko rank, stablecoins included. Captastic counts real coins only.">COINGECKO RANK <b id="rank">#—</b></span>
           <span>24H HIGH <b id="high">—</b></span>
           <span>24H LOW <b id="low">—</b></span>
           <span id="syncstate">SYNCING…</span>
@@ -1127,7 +1127,7 @@ function build(){
  total=cum[cum.length-1];
  pathEl=el("path",{class:"line",d:"M"+pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L")});
  pathEl.style.strokeDasharray=total;pathEl.style.strokeDashoffset=total;
- stops=CH.map((c,i)=>{const t=c.t||series[series.length-1][0];const p=[X(t),Y(priceAt(t)||interp(t))];return el("circle",{class:"stop",cx:p[0],cy:p[1],r:4.5})});
+ stops=CH.map((c,i)=>{const L=series[series.length-1][0],t=c.t||L,tp=Math.max(series[0][0],Math.min(t,L));const p=[X(t),Y(priceAt(tp)||interp(tp))];return el("circle",{class:"stop",cx:p[0],cy:p[1],r:4.5})});
  markG=el("g",{});
  ringEl=el("circle",{class:"ring",r:6,cx:0,cy:0},markG);
  markEl=el("circle",{class:"you",r:6.5,cx:0,cy:0},markG);
